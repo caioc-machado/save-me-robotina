@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="592" height="592" viewBox="48 6 148 148" fill="none"><g opacity="0.125"><g id="Background-Back">
+<mask id="mask0_16_18" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="50" y="8" width="144" height="144">
+<path id="Shape" d="M193.268 80C193.268 119.765 161.256 152 121.768 152C82.2792 152 50.2675 119.765 50.2675 80C50.2675 40.2355 82.2792 8 121.768 8C161.256 8 193.268 40.2355 193.268 80Z" fill="url(#paint0_radial_16_18)"/>
+</mask>
+<g mask="url(#mask0_16_18)">
+<path id="Shape_2" d="M0.268677 0L240.269 -1.99398e-06L240.269 135L0.268678 135L0.268677 0Z" fill="#DCDCDC"/>
+</g>
+</g></g><defs><radialGradient id="paint0_radial_16_18" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(121.534 27.6201) rotate(90) scale(75.8891 73.0602)">
+<stop stop-color="#ECEFF1"/>
+<stop offset="1" stop-color="#ECEFF1" stop-opacity="0"/>
+</radialGradient></defs></svg>
