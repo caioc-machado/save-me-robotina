@@ -680,14 +680,22 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
 #btn-pause svg{width:22px;height:22px}
 #btn-pause .i-play,#btn-pause.on .i-pause{display:none}
 #btn-pause.on .i-play{display:block}
-/* on a low screen (a phone on its side) everything around the flight gets smaller along with it: --hud is set by resize() from the height of the screen. The score and the pause button shrink a little less, to stay readable and easy to hit;
+/* on a low screen (a phone on its side) everything around the flight gets smaller along with it. Nothing is stretched or squeezed: resize() gives each length its real size, --l16 being what 16px becomes,
+   always whole dots of the screen, and the 8-bit icons (--i-…) a whole number of dots for each of their squares, so they stay sharp. The score and the pause button shrink less, to stay readable and easy to hit;
    what can be pressed keeps an unseen edge around it, so a thumb still finds it */
-.stats,.pbtns,.score,#btn-pause{--h:var(--hud,1);scale:var(--h)}
-.stats{transform-origin:0 0;left:calc(16px*var(--h));top:calc(16px*var(--h))}
-.score{--h:max(var(--hud,1),.75);transform-origin:100% 0;right:calc(20px*var(--h));top:calc(14px*var(--h))}
-.pbtns{transform-origin:0 100%;left:calc(16px*var(--h));bottom:calc(22px*var(--h) + env(safe-area-inset-bottom,0px))}
-#btn-pause{--h:max(var(--hud,1),.72);transform-origin:100% 100%;right:calc(16px*var(--h) + env(safe-area-inset-right,0px));bottom:calc(22px*var(--h) + env(safe-area-inset-bottom,0px))}
-@media (max-height:480px){button.pbtn::before,#btn-pause::before{content:"";position:absolute;inset:-9px} .score .hi{font-size:.6em;margin-top:9px}}
+@media (max-height:559px){
+  .stats{left:var(--l16);top:var(--l16);gap:var(--l7);font-size:var(--l13)}
+  .stats .lv{gap:var(--l9);margin-bottom:var(--l7)} .stats .lv .seg{width:var(--i-c);font-size:var(--l26)}
+  #lives{gap:var(--l4);min-height:var(--l32);max-width:var(--l360)} #lives svg{width:var(--i-h);height:calc(var(--i-h)*8/9)} #lives svg.core{width:var(--i-c);height:calc(var(--i-c)*8/9);margin-right:var(--l5)}
+  #pw{gap:var(--l11);max-width:var(--l360);margin-top:var(--l3)} #pw:not(:empty){padding-top:var(--l12)} .pwr{gap:var(--l7) var(--l14)} .pwc{gap:var(--l6)} .pwc svg{width:var(--i-p);height:var(--i-p)} .pwc b{font-size:var(--l18)}
+  .pbtns{left:var(--l16);bottom:calc(var(--l22) + env(safe-area-inset-bottom,0px));gap:var(--l18)}
+  .pbtn{width:var(--l64);height:var(--l64);border-width:2px;border-radius:var(--l16);box-shadow:0 var(--l6) 0 color-mix(in srgb,var(--c) 45%,#000)}
+  .pbtn svg{width:var(--i-b);height:var(--i-b)} .pbtn .n{right:var(--l10);bottom:var(--l8);font-size:var(--l17)} #btn-power>svg{transform:translateY(calc(var(--l3)*-1))}
+  #emb{width:auto;padding:0 var(--l13);gap:var(--l9)} #emb svg{width:var(--i-e);height:var(--i-e)}
+  .score{right:var(--l16);top:var(--l14);font-size:var(--l20s)} .score .hi{font-size:.6em;margin-top:var(--l14)}
+  #btn-pause{width:var(--l48s);height:var(--l48s);right:calc(var(--l16) + env(safe-area-inset-right,0px));bottom:calc(var(--l22) + env(safe-area-inset-bottom,0px))} #btn-pause svg{width:var(--i-s);height:var(--i-s)}
+  button.pbtn::before,#btn-pause::before{content:"";position:absolute;inset:-9px}
+}
 /* on a phone the game only runs lying down: upright, everything stops and this asks for a turn */
 #turn{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:24px;text-align:center;background:radial-gradient(120% 70% at 50% 40%,#16204a,#070b1c 70%);touch-action:none}
 #turn[hidden]{display:none}
@@ -993,12 +1001,19 @@ function measureArt(){
   if(r.height>0){ art.u=r.height*.95/135; art.ox=r.left+r.width/2-120*art.u; art.oy=r.bottom-135*art.u; }
 }
 let HUD=1;      /* size of what stands around the flight: 1 on a computer, less on a low screen */
+/* the lengths the low-screen styles use, each at its new size and on a whole dot of the screen. Icons: [name, size of one of their squares, squares across, smallest scale] */
+function hudSizes(){
+  HUD=clamp(H/560,.6,1); const d=window.devicePixelRatio||1, st=document.documentElement.style, set=(k,v)=>st.setProperty(k,v+'px'), dot=v=>Math.max(1,Math.round(v*d))/d;
+  for(const n of [3,4,5,6,7,8,9,10,11,12,13,14,16,17,18,22,26,32,360]) set('--l'+n,dot(n*HUD));
+  set('--l20s',dot(20*Math.max(HUD,.75))); set('--l64',dot(32*HUD)*2); set('--l48s',dot(24*Math.max(HUD,.72))*2);      /* an even number of dots, so the icon in the middle starts on a whole one */
+  for(const [k,q,n,lo] of [['c',4,9,0],['h',3,9,0],['b',2.375,16,0],['p',1.5,16,0],['e',2.5,16,0],['s',2.75,8,.72]]) set('--i-'+k,dot(q*Math.max(HUD,lo))*n);
+}
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,2);
   W=Math.max(1,cv.clientWidth); H=Math.max(1,cv.clientHeight);
   cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
   K0=Math.max(Math.min(W/1000,H/620),H/900,.2); setZoom(ZOOM);
-  document.documentElement.style.setProperty('--hud',HUD=clamp(H/560,.6,1));
+  hudSizes();
   measureArt();
 }
 addEventListener('resize',()=>{ resize(); if(S.paused) render(); });      /* turned while paused: the stopped picture is painted again, or it would go black */
@@ -2636,8 +2651,8 @@ function dealCards(){
   for(const p of D) if(out.length<3&&p.can()) out.push(p);
   return out; }
 function toast(text,secs){ const e=$('toast'); e.textContent=text; e.classList.add('on'); S.toastT=secs; }
-function lvGrid(){ const d=(window.devicePixelRatio||1)*HUD, e=$('lvbar'); ['--bw','--bg','--bh'].forEach(k=>e.style.removeProperty(k));
-  const cs=getComputedStyle(e), v=k=>parseFloat(cs.getPropertyValue(k))||0, g=Math.max(1,Math.round(v('--tg')*d)), w=Math.max(1,Math.floor((Math.round(v('--tw')*d)-9*g)/10));      /* whole screen pixels: ten equal blocks and nine equal gaps inside the target width */
+function lvGrid(){ const d=window.devicePixelRatio||1, e=$('lvbar'); ['--bw','--bg','--bh'].forEach(k=>e.style.removeProperty(k));
+  const cs=getComputedStyle(e), v=k=>(parseFloat(cs.getPropertyValue(k))||0)*HUD, g=Math.max(1,Math.round(v('--tg')*d)), w=Math.max(1,Math.floor((Math.round(v('--tw')*d)-9*g)/10));      /* whole screen pixels: ten equal blocks and nine equal gaps inside the target width */
   e.style.setProperty('--bw',w/d+'px'); e.style.setProperty('--bg',g/d+'px'); e.style.setProperty('--bh',Math.max(1,Math.round(v('--bh')*d))/d+'px'); }
 addEventListener('resize',()=>{ lvGrid(); divW(); });
 function divW(){ const e=$('pw'); let w=e.firstChild?$('lives').offsetWidth:0; for(const c of e.querySelectorAll('.pwc')) w=Math.max(w,c.offsetLeft+c.offsetWidth); e.style.setProperty('--dw',w+'px'); }      /* the line under the hearts: as long as the hearts or the powers, whichever row is longer right now */
