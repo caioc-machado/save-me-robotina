@@ -2126,7 +2126,11 @@ function impact(){
   burst(.7,'highpass',2600,700,.5); burst(.5,'lowpass',900,90,.6);
   for(let i=0;i<6;i++) setTimeout(()=>tone(1800+Math.random()*2600,.22,'sine',.07),i*45+Math.random()*40);
 }
-function resetRun(){ S.inter=null; S.interV=0; S.interDue=false; S.hullDark=false; S.hullWhale=false; S.whales=0; S.gulp=null; S.bye=null; S.emb=embDeal(); S.superDue=false; S.super=null; S.bonus=null; S.bonusDue=false; S.hull=null; S.hullDue=false; S.ships=0; S.bonuses=0; S.obstacles=[]; S.parts=[]; S.dist=0; S.score=0; S.nextGap=1100;
+/* A hand for whoever keeps falling early: after EASE.after flights in a row lost before level EASE.level, the next one is slower by EASE.cut, and so are the ones after it, until a flight gets that far.
+   In the flight itself the speed comes back bit by bit from that level to EASE.back. Nothing on screen tells it. Kept only until the page is closed */
+const EASE={after:2,level:10,back:15,cut:.2,n:0};
+const easeK=()=>S.eased?1-EASE.cut*(1-smooth(EASE.level,EASE.back,S.level||0)):1;
+function resetRun(){ S.eased=EASE.n>=EASE.after; S.inter=null; S.interV=0; S.interDue=false; S.hullDark=false; S.hullWhale=false; S.whales=0; S.gulp=null; S.bye=null; S.emb=embDeal(); S.superDue=false; S.super=null; S.bonus=null; S.bonusDue=false; S.hull=null; S.hullDue=false; S.ships=0; S.bonuses=0; S.obstacles=[]; S.parts=[]; S.dist=0; S.score=0; S.nextGap=1100;
   S.level=0; S.zoneHold=0; S.nextLv=lvAt(1); S.lvOff=0; S.freeLv=0; S.lives=0; S.lifeTop=0; hud.xT=0; hud.fT=0; S.core=3; hud.n=0; hud.c=3; hud.dropT=0; S.bolts=0; S.pend=0; S.triple=0; S.jacks=0; S.chain=false; S.pw={magnet:0,heat:0}; S.inv=0; S.picks=null; S.astro=null; S.astroDue=false; S.astroAt=0; S.astroLv=ASTRO_EVERY; S.jack=false; S.jackT=null;
   S.won=[]; S.colorWon=false; S.runSaved=0; S.runA=[]; S.cycle=0; S.back=null; S.dodge=null; S.splat=null; S.fry=null; S.fling=null; S.suck=null; hero.sq=null; S.zaps=[]; S.zapT=0; S.toastT=0; $('toast').classList.remove('on'); $('pick').hidden=true; $('rescue').hidden=true; S.spin=null;
   S.tiny=0; S.wide=0; S.zu=null; S.ghost=0; S.slow=0; S.slowK=0; S.had={}; S.ninja=0; S.tinyK=1; S.tk=0; S.zone=0; S.zoneFrom=0; S.zoneT=1; S.zoneAge=0; S.driftFrom=0;
@@ -2167,6 +2171,7 @@ function go(){
 function die(cause,hard){
   if(S.phase!=='play') return;
   $('title').hidden=true; $('count').textContent='';
+  EASE.n=S.level<EASE.level?EASE.n+1:0;
   setPhase('dead'); S.cause=cause; S.shake=reduce?0:16; S.flash=.35; hero.mood='hurt'; $('warn').classList.remove('on'); voice(hard||'ouch');
   if(cause==='hit') hero.vy=-220;
   if(hard!=='fry'&&hard!=='suck'){ for(let i=0;i<46;i++){ const a=Math.random()*6.283, v=rand(80,520);
@@ -3139,7 +3144,7 @@ function finFlip(e){ const q=finAt(e); if(!q||q.e<.9||S.pt-(S.finSpin[q.id]??-9)
 const finaleReady=()=>S.phase==='finale'&&S.finAll&&S.pt>FIN.all()+.8;
 function closeFinale(){ $('finale').hidden=true; $('finale').classList.remove('on'); $('btn-fgo').blur(); $('btn-fstop').blur(); }
 function finaleGo(){ if(!finaleReady()) return; closeFinale(); $('hud').hidden=false; tone(880,.18,'triangle',.14,440); endSaved(); }
-function finaleStop(){ if(!finaleReady()) return; closeFinale(); S.cause='home'; if(S.score>S.best){ S.best=S.score; S.newBest=true; try{ localStorage.setItem('robotina.best',String(S.best)); }catch(e){} } else S.newBest=false; hero.y=WH+400; hero.vy=0; hero.sy=hero.y*K; showOver(); }
+function finaleStop(){ if(!finaleReady()) return; closeFinale(); S.cause='home'; EASE.n=0; if(S.score>S.best){ S.best=S.score; S.newBest=true; try{ localStorage.setItem('robotina.best',String(S.best)); }catch(e){} } else S.newBest=false; hero.y=WH+400; hero.vy=0; hero.sy=hero.y*K; showOver(); }
 function drawFinale(c,t){
   const u=S.pt, all=FIN.all(), q=Math.min(W/1280,H/720), cx=W/2, cy=H*.515, R=Math.min(W*.86,1180*q), ease=x=>1-Math.pow(1-clamp(x,0,1),3), rise=reduce?1:ease(u/1.6), done=u-all, k=reduce?0:1;
   c.globalAlpha=1; c.globalCompositeOperation='source-over'; c.imageSmoothingQuality='high';
@@ -4439,12 +4444,12 @@ function update(dt){
       hero.x=heroX();
       hero.sx=lerp(f.sx,hero.x*K,e); hero.sy=lerp(f.sy,hero.y*K+Math.sin(t*2.4)*5*K*m,e); hero.ss=lerp(f.ss,.5*K,e); hero.rot=lerp(f.rot,.26,e);
       hero.pose=POSES.fly; hero.thrust=.55+.1*Math.sin(t*9); hero.mood=n<=1?'focus':'happy';
-      S.speed=lerp(40,baseSpeed(),smooth(0,1,S.pt/(C.step*3)));
+      S.speed=lerp(40,baseSpeed()*easeK(),smooth(0,1,S.pt/(C.step*3)));
       if(S.pt>=C.step*3) go();
       break; }
     case 'play': {
       if(S.pt>.55&&!$('title').hidden){ $('title').hidden=true; $('count').textContent=''; }
-      { const v=baseSpeed()+Math.min(360,S.dist/90); S.slow=Math.max(0,(S.slow||0)-dt); S.slowK=lerp(S.slowK||0,S.slow>0?1:0,Math.min(1,dt*(S.slow>0?5:1.6))); S.speed=v*(1-SLOW*S.slowK)*(1+LATE.speed*lateK()); { const k=S.inter?interK():0; S.interV=k>=(S.interV||0)?k:Math.max(k,S.interV-dt/INTER.back); if(S.interV>0) S.speed=lerp(S.speed,INTER.speed,smooth(0,1,S.interV)); }      /* it slows down with the intermission and, once it is over, picks up again little by little */
+      { const v=baseSpeed()+Math.min(360,S.dist/90); S.slow=Math.max(0,(S.slow||0)-dt); S.slowK=lerp(S.slowK||0,S.slow>0?1:0,Math.min(1,dt*(S.slow>0?5:1.6))); S.speed=v*(1-SLOW*S.slowK)*(1+LATE.speed*lateK())*easeK(); { const k=S.inter?interK():0; S.interV=k>=(S.interV||0)?k:Math.max(k,S.interV-dt/INTER.back); if(S.interV>0) S.speed=lerp(S.speed,INTER.speed,smooth(0,1,S.interV)); }      /* it slows down with the intermission and, once it is over, picks up again little by little */
         S.dist+=v*dt; }      /* slow orbit slows what comes at her, not the points, for as long as its time lasts; it lets go gently, so the speed never jumps back at once */
       const sc=S.dist/12|0; if(sc!==S.score){ S.score=sc; segSet($('score'),pad(sc)); if(sc>0&&sc%500===0) tone(1320,.14,'square',.06); hudBar(); }
       const grace=clamp(S.pt/.6,.15,1);
