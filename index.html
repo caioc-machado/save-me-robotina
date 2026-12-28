@@ -683,7 +683,7 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
 .un-info>.quote{animation-delay:.85s}.un-info>.row{animation-delay:1.1s}
 #unlock h2{display:flex;flex-direction:column;align-items:var(--al);gap:.2em;margin:0;font:700 clamp(34px,5.2vw,68px)/1.02 var(--font-game);text-transform:uppercase;text-wrap:balance}
 #un-name{letter-spacing:.02em;color:var(--c);text-shadow:.055em .055em 0 #1a1c5e}
-#unlock .quote{font:500 clamp(16px,1.7vw,21px)/1.35 var(--font-game);color:#e6f0fa;margin:16px 0 0;max-width:min(520px,88vw)}
+#unlock .quote{font:500 clamp(16px,1.7vw,21px)/1.35 var(--font-game);color:#e6f0fa;margin:16px 0 0;max-width:min(520px,88vw);white-space:pre-line}
 #un-n{margin:18px 0 0;font:700 14px/1 var(--font-game);letter-spacing:.14em;text-transform:uppercase;color:#cfe9ff}
 #un-n:empty{display:none}
 #unlock .row{justify-content:var(--al);flex-wrap:wrap;margin-top:26px}
@@ -2381,7 +2381,7 @@ const SKINS=[{id:'azul',name:'Blue',ready:true,anim:true},{id:'vermelha',name:'R
   {id:'agente-secreto',name:'Agent Robond',own:true,ready:true,anim:true},{id:'pintora',name:'Robo Ross',own:true,ready:true,anim:true},{id:'ninja',name:'Narutina',own:true,ready:true,anim:true},
   {id:'super-heroina',name:'Wonder Tina',own:true,ready:true,anim:true},{id:'pirata',name:'Jack Sparrobo',own:true,ready:true,anim:true},
   {id:'maga',name:'Robodalf',own:true,ready:true,anim:true},{id:'roqueira',name:'Robon Jovi',own:true,ready:true,anim:true},
-  {id:'detetive',name:'Monktina',own:true,ready:true,anim:true},{id:'consultora',name:'The Robolist',own:true,ready:true,anim:true},{id:'aventureira',name:'Robotina of Time',own:true,ready:true,anim:true},{id:'estudante-magia',name:'Robotter',own:true,ready:true,anim:true},{id:'vila-armadura',name:'Victina Von Doom',own:true,ready:true,anim:true},{id:'vigilante',name:'Battina',own:true,ready:true,anim:true},{id:'ovelha',name:'Baabotina',own:true,ready:true,anim:true},{id:'cantora',name:'Demi Roboto',own:true,ready:true,anim:true},
+  {id:'detetive',name:'Monktina',own:true,ready:true,anim:true},{id:'consultora',name:'The Robolist',own:true,ready:true,anim:true},{id:'aventureira',name:'Robotina of Time',own:true,ready:true,anim:true},{id:'estudante-magia',name:'Robotter',own:true,ready:true,anim:true},{id:'vila-armadura',name:'Victina Von Doom',short:'Victina',own:true,ready:true,anim:true},{id:'vigilante',name:'Battina',own:true,ready:true,anim:true},{id:'ovelha',name:'Baabotina',own:true,ready:true,anim:true},{id:'cantora',name:'Demi Roboto',own:true,ready:true,anim:true},
   {id:'foto',name:'Robrenda',own:true,ready:true,anim:true},
   {id:'dourada',name:'Gold',ready:true,anim:true}];      /* eight colours, then the outfits, and at the very end the hardest one to win */
 const CLIPS={flutuar:{n:24,c:6,fps:12,loop:true},acelerar:{n:12,c:4,fps:18,loop:true},dano:{n:12,c:4,fps:20},vitoria:{n:24,c:6,fps:16},acenar:{n:16,c:4,fps:12},derrota:{n:16,c:4,fps:12,hold:true}};
@@ -2721,9 +2721,10 @@ let UN=null;
 const UNP={}, unPic=id=>{ let m=UNP[id]; if(!m){ m=UNP[id]=new Image(); m.alt=''; m.decoding='sync'; m.ready=new Promise(k=>{ m.onload=()=>{ m.ok=true; k(); }; m.onerror=()=>{ delete UNP[id]; }; }); m.src='assets/robotina/'+id+'/thumb.webp'; } return m; };
 function showUnlock(list,done){ if(!list||!list.length){ done(); return; } UN={L:list.filter(q=>q!=='dourada').concat(list.includes('dourada')?['dourada']:[]),i:0,done}; list.forEach(unPic);      /* the gold one is kept for last */
   $('title').inert=true; unlockCard(); }
+/* what she says is told in two beats: the last sentence starts on a line of its own */
 function unlockCard(){ const id=UN.L[UN.i], k=SKINS.find(q=>q.id===id), e=$('unlock'); UN.t0=performance.now(); e.style.setProperty('--c',SKIN_COL[id]); unRays($('un-rays'),SKIN_COL[id]); { const m=unPic(id), b=$('un-in'); b.replaceChildren(m); b.classList.toggle('wait',!m.ok); if(!m.ok) m.ready.then(()=>{ if(m.parentNode===b) b.classList.remove('wait'); }); }      /* not here yet: the place stays empty, and she flies in as soon as she arrives */
   $('un-name').textContent=k.name+(k.own?'':' Robotina');      /* own: a name of her own, that already has Tina in it */
-  $('un-quote').textContent='\u201c'+(UN_SAY[id]||'Look at me!')+'\u201d'; $('btn-un-use').textContent='Play as '+k.name; $('un-n').textContent=UN.L.length>1?(UN.i+1)+' of '+UN.L.length:'';
+  $('un-quote').textContent='\u201c'+(UN_SAY[id]||'Look at me!').replace(/^(.*[.!?]) (?=[A-Z])/,'$1\n')+'\u201d'; $('btn-un-use').textContent='Play as '+(k.short||k.name); $('un-n').textContent=UN.L.length>1?(UN.i+1)+' of '+UN.L.length:'';
   e.querySelectorAll('.confetti').forEach(q=>q.remove()); e.hidden=true; void e.offsetWidth; e.hidden=false; if(document.activeElement) document.activeElement.blur(); fanfare(); voice('yay',.5); if(!reduce) confetti(e); }
 /* a moment has to pass first, so that whoever was still tapping to fly does not skip it */
 function unlockNext(use){ if(!UN||performance.now()-UN.t0<1200) return; const id=UN.L[UN.i]; if(use){ wear(id); SAVE.fresh=SAVE.fresh.filter(q=>q!==id); storeSave(); freshDot(); }
