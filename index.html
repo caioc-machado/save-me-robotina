@@ -2862,7 +2862,18 @@ function boom(o){
   for(let k=0;k<16;k++){ const a=Math.random()*6.283, v=rand(60,380);
     addPart(o.x,o.y,Math.cos(a)*v-S.speed*.3,Math.sin(a)*v,rand(.3,.8),2,rand(8,20),Math.random()<.6?GLOW.orange:GLOW.white,.9,true); }
 }
-/* just for fun: a pirouette in mid-air. It protects her from nothing */
+/* a pirouette in mid-air. Her body is as easy to hit as ever, but the flame that goes round with her burns up whatever small thing it runs into: a small rock, a piece of junk, a mine that has not gone off, a comet.
+   It is meant to be hard: only the fire that has just come out counts, the bright head of the wheel, exactly where it is drawn; the glow it leaves behind does nothing.
+   TORCH: how old that fire may be (s), how fast it leaves her (as in puff), how thick it is where it comes out and at its oldest (flight sizes), and the biggest rock it can take */
+const TORCH={age:.05,v:230,r0:9,r1:8,rock:34};
+const burnable=o=>o.type==='rock'?o.r<=TORCH.rock:o.type==='junk'||o.type==='comet'||o.type==='mine'&&!(o.boom>0);
+function torch(dt){ const d=S.dodge; if(!d||!d.soft) return;
+  const F=d.fire||(d.fire=[]), j=jetAt(), q=.5*(S.tinyK||1), N=Math.max(2,Math.ceil(dt*140));
+  for(const f of F){ f.a+=dt; f.x+=f.vx*dt; f.y+=f.vy*dt; } while(F.length&&F[0].a>TORCH.age) F.shift();
+  for(let i=N-1;i>=0;i--){ const t=d.t-dt*i/N, b=dt*i/N; if(t<=0) continue; const rot=hero.rot+d.dir*twirlAt(t/TWIRL_T), cs=Math.cos(rot), sn=Math.sin(rot), h=rot-j.fa, vx=-Math.sin(h)*TORCH.v-S.speed*.55, vy=Math.cos(h)*TORCH.v;
+    F.push({a:b,vx,vy,x:hero.x+(j.x*cs-j.y*sn)*q+vx*b,y:hero.y+(j.x*sn+j.y*cs)*q+vy*b}); }
+  for(let n=S.obstacles.length-1;n>=0;n--){ const o=S.obstacles[n]; if(!o||!burnable(o)||Math.hypot(o.x-hero.x,o.y-hero.y)>220) continue;
+    if(obCircles(o).some(c=>F.some(f=>Math.hypot(c[0]-f.x,c[1]-f.y)<c[2]+lerp(TORCH.r0,TORCH.r1,f.a/TORCH.age)*q*2))){ addGlow(o.x,o.y,260,.5,[255,150,60],1); boom(o); burst(.28,'lowpass',1900,160,.4); tone(520,.22,'square',.07,380); S.shake=Math.max(S.shake,reduce?0:3); } } }
 /* which way she turns: the way her body leans. Clockwise when she leans down, as she does at rest (.26), and counterclockwise when a climb has lifted her nose */
 const LEAN_UP=.17, twirlDir=()=>hero.rot<LEAN_UP?-1:1;
 function twirl(){ if((S.phase!=='play'&&S.phase!=='count')||S.paused||S.dodge||S.suck) return; if(!reduce) S.dodge={t:0,soft:true,dir:twirlDir()}; tone(420,.4,'triangle',.06,240); burst(.8,'bandpass',260,1100,.12); if(Math.random()<.25) voice('whee',.08); }
@@ -4574,6 +4585,7 @@ function update(dt){
       whaleTick(dt); if(!superRun(dt)&&!interRun(dt)&&!bonusRun(dt)&&!hullRun(dt)) S.nextGap-=S.speed*dt*zoomCalm(); if(S.nextGap<=0&&!S.bonus&&!S.super&&!S.inter){ spawn(); S.nextGap*=lerp(2.1,1,smooth(0,16000,S.dist))*(1-LATE.gap*lateK()); }   /* the run opens with wide gaps that close over the first 40 s or so */
       if(hero.heat>.5&&Math.random()<hero.heat*.6) addPart(hero.x+rand(-20,20),hero.y+40,-S.speed*.5,rand(-40,10),.35,3,16,GLOW.orange,.7,true);
       S.inv=Math.max(0,S.inv-dt); embTick(dt); tickAstro();
+      if(!S.gulp) torch(dt);
       { const hit=(S.inv>0||S.ghost>0||S.gulp)?null:collided(); if(hit) hurt('hit',hit); if(S.phase==='play') scrape(wall,lim); }
       if(S.phase==='play'&&S.score>=S.nextLv&&!whaleBusy()) levelUp();
       break; }
