@@ -50,10 +50,11 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overscroll-behavior:none}      /* pulling the screen down must never reload the page: the flight would be lost */
 body{background:var(--void);color:var(--ink);font-family:var(--font-body);overflow:hidden;
   -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+:is(#rescue,#pick,#finale,#paused,#over,#unlock,#hud,#count){touch-action:none}      /* nothing scrolls on these: a finger dragged over them moves nothing, as in the flight */
 /* on a touch screen a picture whose box has another shape, for a moment or because the browser measured it late, is cropped or framed, never squeezed */
 @media (pointer:coarse){#stage{object-fit:cover} :where(img){object-fit:contain}}
 /* opened from the Home Screen, an iPhone may count the window without the clock's bar even when there is none, and a black band stays at the bottom. fitScreen() finds the missing height (--gap) and the page takes it:
@@ -629,7 +630,7 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
   .card em{margin:7px 12px 12px}
   .card em::before{display:none}
 }
-#panel{background:rgba(2,6,16,.9);z-index:4;justify-content:flex-start;padding-top:clamp(20px,4.5vh,60px);overflow:hidden auto}
+#panel{background:rgba(2,6,16,.9);overscroll-behavior:contain;z-index:4;justify-content:flex-start;padding-top:clamp(20px,4.5vh,60px);overflow:hidden auto}
 #panel>*{flex:none}   /* a long list scrolls; it never squeezes the Back button */
 #panel>#pn-grid{margin-bottom:38px}      /* at the end of the list the button and its dark halo stay clear of the last row */
 #panel>#btn-back{position:sticky;bottom:0;z-index:3;box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -2px 0 rgba(0,40,70,.28),0 8px 22px -10px rgba(10,123,194,.95),0 0 0 8px rgba(2,6,16,.82),0 0 26px 18px rgba(2,6,16,.82)}
