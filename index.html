@@ -294,6 +294,9 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
 .pwc small{font-size:.66em;margin-left:1px;color:#cfe3f5}
 /* powers that last a while: the icon blinks through the last 5 seconds. Any power that runs out stays in the row, grey, until it is picked again. The number never changes: always white and steady */
 .pwc.low svg{animation:pwLow .5s linear infinite}
+#btn-power.gift{animation:pwGift .9s cubic-bezier(.3,1.4,.5,1)}
+@keyframes pwGift{0%,100%{transform:none}25%{transform:translateY(-12px) scale(1.18)}50%{transform:none}70%{transform:translateY(-5px) scale(1.07)}}
+@media (prefers-reduced-motion:reduce){#btn-power.gift{animation:none}}
 @keyframes pwLow{0%,55%{opacity:1}56%,100%{opacity:.25}}
 .pwc.off svg{color:#8a93a3;opacity:.55}
 @media (prefers-reduced-motion:reduce){.pwc.low svg{animation:none}}
@@ -2802,6 +2805,8 @@ function levelUp(){
   if(S.level>=S.astroLv){ S.astroDue=true; S.astroAt=S.score; S.astroLv=S.level+ASTRO_EVERY; return; }      // every 5th level: someone to save (a beacon brings the next one a level closer)
   if(!free){ S.pend=(S.pend||0)+1; hud(); }      /* no words in the middle of the screen: the level number jumps and the Power up button shows */
 }
+/* out on the other side of a giant ship or of the whale: these are not zones, so coming through alive pays by itself, one power to choose, the same as a level. The button hops so the gift is noticed */
+function crossed(){ S.pend=(S.pend||0)+1; hud(); tone(880,.18,'triangle',.14,440); const b=$('btn-power'); b.classList.remove('gift'); void b.offsetWidth; b.classList.add('gift'); }
 /* the player opens the choice when it suits them; the flight only stops then */
 function usePower(){ if(S.phase!=='play'||!(S.pend>0)) return; S.chain=true; openPick(); if(S.phase!=='pick'){ S.chain=false; S.pend=0; hud(); } }      /* with several stored, one press goes through all of them, one choice after the other */
 /* jackpots start at 8 in 100 and lose half a point for every one already won (kept between visits), down to 4 in 100. On top of that, each one won in this same flight makes the next one rarer (S.jacks) */
@@ -4014,7 +4019,7 @@ function whaleTick(dt){
   const g=S.gulp; if(!g) return; g.t+=dt;      /* while the curtain moves nothing can touch her (see the loop) */
   if(!g.done&&g.t>=WHALE.close+WHALE.hold*.5){ g.done=true; const h=S.hull; S.obstacles.length=0;
     if(g.into&&h){ h.sw=h.in=true; h.x0=-1500; h.x1=WW+Math.max(4600,S.speed*WHALE.secs); h.gap=S.speed*.35; hero.x=hero.r0; hero.y=h.cy; hero.vy=-120; hero.sx=hero.x*K; hero.sy=hero.y*K; tone(120,.4,'sine',.16,-50); voice('ask',.35); }
-    else if(!g.into){ S.hull=null; S.nextGap=640; S.bye={t:0}; hero.vy=-360; tone(420,.5,'sine',.12,420); burst(.7,'bandpass',500,2400,.28); voice('yay',.15); whaleSong(.6);
+    else if(!g.into){ S.hull=null; S.nextGap=640; S.bye={t:0}; hero.vy=-360; tone(420,.5,'sine',.12,420); burst(.7,'bandpass',500,2400,.28); voice('yay',.15); whaleSong(.6); crossed();
       for(let i=0;i<46;i++) addPart(hero.x+rand(-34,34),hero.y+rand(30,120),rand(-150,60),rand(-420,-90),rand(.5,1.2),rand(6,14),2,tinted('dot',i%3?'255,214,130':'255,150,226'),.85,i%2>0); } }
   if(g.t>=WHALE.close+WHALE.hold+WHALE.open) S.gulp=null; }
 /* ---- the look of it ---- */
@@ -4089,7 +4094,7 @@ function hullRun(dt){
   for(let i=S.obstacles.length-1;i>=0;i--){ const o=S.obstacles[i]; if(!HULL_OB.includes(o.type)&&o.x>h.x0-150&&o.x<h.x1){ if(o.x<WW+40) boom(o); else S.obstacles.splice(i,1); } }      /* whatever was slower than the ship is swept away by its nose */
   if(h.dark) darkTick(h,dt);
   if(!h.in&&hero.x>h.x0){ h.in=true; if(h.dark) tone(250,1.2,'sawtooth',.045,-205); burst(.5,'lowpass',900,90,.4); tone(95,.5,'triangle',.16,-30); voice('ask',.1); }
-  if(!h.out&&hero.x>h.x1){ h.out=true; burst(.6,'bandpass',300,2200,.3); voice('yay'); }
+  if(!h.out&&hero.x>h.x1){ h.out=true; burst(.6,'bandpass',300,2200,.3); voice('yay'); crossed(); }
   const [a,b]=flyLimits(); if(h.in&&!h.out&&(hero.y<=a+.5&&held||hero.y>=b-.5)&&Math.random()<dt*26){ const up=hero.y<=a+.5; addPart(hero.x+rand(-24,10),up?hullEdge(-1)+3:hullEdge(1)-3,-S.speed*.6+rand(-80,40),(up?1:-1)*rand(20,140),rand(.18,.4),4,1,Math.random()<.6?GLOW.orange:GLOW.white,.9,true); }
   if(h.x1<-420){ S.hull=null; return false; }
   const X=WW+150; if(X>h.x1+260) return false;
