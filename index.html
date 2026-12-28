@@ -231,10 +231,10 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
   font-size:clamp(20px,2.6vw,34px);letter-spacing:.06em;font-variant-numeric:tabular-nums;
   text-shadow:0 2px 10px rgba(0,0,0,.7)}
 .score .hi{display:block;font:700 .5em/1 var(--font-game);letter-spacing:.16em;color:#9fc7e6;margin-top:14px}      /* as far under the score as the hearts are under the level */
-/* the zone she has just come into: its name in the bottom right corner, for a moment; beside the pause button where there is one */
-#zone-in{position:absolute;right:20px;bottom:24px;white-space:nowrap;font:700 clamp(13px,1.56vw,20px)/1 var(--font-game);letter-spacing:.1em;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.9),0 2px 12px rgba(0,0,0,.8)}
+/* the zone she has just come into: its name in the bottom right corner, for a moment, on the middle line of the buttons across from it; beside the pause button where there is one */
+#zone-in{position:absolute;right:20px;bottom:54px;margin-bottom:-.5em;white-space:nowrap;font:700 clamp(20px,2.3vw,34px)/1 var(--font-game);letter-spacing:.1em;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.9),0 2px 12px rgba(0,0,0,.8)}
 #zone-in[hidden]{display:none}
-@media not ((hover:hover) and (pointer:fine)){#zone-in{right:78px;bottom:calc(46px + env(safe-area-inset-bottom,0px));margin-bottom:-.5em}}
+@media not ((hover:hover) and (pointer:fine)){#zone-in{right:78px;bottom:calc(46px + env(safe-area-inset-bottom,0px));font-size:clamp(13px,1.56vw,20px)}}
 /* astronauts saved so far, under the score: a small helmet and the count in the same lit digits */
 /* digital digits: seven segments drawn here, so they need no font from the network */
 .seg{display:inline-flex;gap:.16em;vertical-align:-.12em;transform:skewX(-7deg);filter:drop-shadow(0 0 .28em rgba(120,220,255,.55))}
@@ -1177,6 +1177,7 @@ const VOICE={   // per syllable: consonant ('', p, t, m), vowels, pitch at the s
   fry:[['','ai',700,900,860,.17],['','ia',880,1120,1060,.17],['','ai',1080,1340,1290,.17],['','iai',1300,1620,1760,.32]],      /* heating up, higher and higher */
   fling:[['p','a',980,1020,940,.1],['','aia',1080,1420,1160,.3],['','ai',1130,900,620,.3],['','u',600,470,340,.26]],      /* run over, then fading into the distance */
   shy:[['','i',980,1240,1180,.07],['','i',1080,1330,1240,.07],['','iu',1180,1300,860,.2]],      /* tickled: a tiny giggle */
+  laugh:[['','i',1000,1220,1130,.08],['','i',1090,1320,1200,.08],['','i',1150,1400,1260,.08],['','i',1090,1300,1160,.08],['','iu',1130,1250,820,.22]],      /* back from her little flight: hi hi hi hiii */
   suck:[['','ua',900,1180,1020,.2],['','ua',980,900,700,.36],['','uou',700,520,330,.6],['','u',320,240,150,.7]],      /* falling into a black hole: slower and lower */
   splat:[['p','uo',470,330,250,.2],['m','u',300,270,210,.26]],
   ouch:[['p','ai',900,840,780,.11],['','iu',750,570,345,.32]],
@@ -2218,9 +2219,23 @@ function resetRun(){ S.eased=EASE.n>=EASE.after; S.inter=null; S.interV=0; S.int
   hero.vy=0; hero.heat=0; segSet($('score'),pad(0)); segSet($('hi-n'),pad(S.best)); hud(); }
 /* the start screen: Robotina to one side on wide screens so the menu has room to grow */
 function titleSpot(){ return W/H>1.15?{x:W*(onPhone()?.285:.31),y:H*.6,s:1.3*K/(onPhone()?PHONE.zoom:1)}:{x:W/2,y:H*.4,s:K}; }
+/* once every 15 seconds on the start screen she takes off: a dip, up and out over the top of the screen, and a moment later she comes back from deep in the sky, a dot that grows until she is in her place again, giggling on the way, and waves.
+   The clock stands still while something else is going on (a page open, a prize, a change of outfit, a tickle). S.trip.t: seconds since the dip; far: where in the sky she comes from */
+const TRIP={every:15,dip:.38,up:.72,away:.9,back:2.5,laugh:1,far:.022,at:[.05,.2]};
+function tripTick(dt,sp){
+  let q=S.trip; if(!q){ if(reduce||S.morph||S.shy||S.rise&&S.pt<.8||UN||!$('panel').hidden||RB.skin!==SAVE.skin) return; if((S.tripIn-=dt)>0) return; q=S.trip={t:0,go:false,home:false}; S.tripIn=TRIP.every; }
+  q.t+=dt; S.tripIn-=dt; hero.sq=null; let k=q.t; const y0=hero.sy;
+  if(k<TRIP.dip){ const e=Math.sin(k/TRIP.dip*Math.PI/2); hero.sy=y0+26*sp.s*e; hero.rot-=.1*e; hero.sq=[1+.07*e,1-.07*e]; hero.thrust=.25; return; }
+  k-=TRIP.dip; if(!q.go){ q.go=true; burst(.75,'bandpass',300,2400,.13); }
+  if(k<TRIP.up){ const u=k/TRIP.up, e=Math.pow(u,2.1), z=.1*(1-smooth(0,.5,u)); hero.sy=lerp(y0+26*sp.s,-190*sp.s,e); hero.sx=sp.x; hero.rot+=lerp(-.1,.05,smooth(0,.6,u)); hero.sq=[1-z,1+z]; hero.thrust=1; hero.mood='focus'; return; }
+  k-=TRIP.up; if(k<TRIP.away){ hero.sx=sp.x; hero.sy=-900; hero.thrust=0; return; }
+  k-=TRIP.away; if(k>TRIP.laugh&&!q.home){ q.home=true; voice('laugh'); }
+  if(k<TRIP.back){ const u=k/TRIP.back, e=1-Math.pow(1-u,2.2), g=TRIP.far/(1-e*(1-TRIP.far)), n=Math.sin(u*Math.PI);      /* the size of something that comes closer at a steady pace, easing in at the end; the way across the screen goes with the size, as it would for a real distance */
+    hero.ss=sp.s*g; hero.sx=lerp(W*TRIP.at[0],sp.x,Math.pow(g,.5)); hero.sy=lerp(H*TRIP.at[1],y0,Math.pow(g,.62))-n*H*.05; hero.rot=lerp(.42,hero.rot,smooth(.35,1,u))+Math.sin(u*9)*.07*(1-u); hero.thrust=lerp(1,.5,smooth(.6,1,u)); return; }
+  S.trip=null; RB.wave=.1; S.chat=S.pt+rand(6,10); }
 /* touched on the title screen: she shivers, as if it tickled */
 const SHY=.75, SHY_ALL=1.7;      /* how long she shivers, and how long the face lasts */
-const onHero=e=>S.phase==='title'&&!S.morph&&$('panel').hidden&&!e.target.closest('button,a,input')&&Math.hypot(e.clientX-hero.sx,(e.clientY-hero.sy)*.9)<105*hero.ss;
+const onHero=e=>S.phase==='title'&&!S.morph&&!S.trip&&$('panel').hidden&&!e.target.closest('button,a,input')&&Math.hypot(e.clientX-hero.sx,(e.clientY-hero.sy)*.9)<105*hero.ss;
 function tickle(e){ if(onHero(e)) giggle(); }
 function giggle(){ S.shy={t:0}; RB.wave=Math.max(RB.wave,5); if(RB.clip!=='flutuar'){ RB.clip='flutuar'; RB.t=0; RB.prev=null; } S.chat=Math.max(S.chat,S.pt+5); voice('shy'); }
 addEventListener('pointerdown',tickle); addEventListener('pointerdown',e=>finFlip(e)); addEventListener('pointermove',e=>{ if(S.phase==='title'||S.phase==='finale') document.documentElement.style.cursor=onHero(e)||finAt(e)?'pointer':''; else if(document.documentElement.style.cursor) document.documentElement.style.cursor=''; });
@@ -2230,7 +2245,7 @@ function enterTitle(){
   hero.real=1; hero.jet=1; hero.heat=0; hero.vy=0; hero.mood='happy'; hero.thrust=.5;
   $('over').hidden=true; $('hud').hidden=true; $('count').textContent='';
   const t=$('title'); t.hidden=false; t.classList.remove('retry','going','counting'); t.classList.add('menu');
-  S.chat=rand(5,8); voice('hello',.25);
+  S.chat=rand(5,8); voice('hello',.25); S.trip=null; S.tripIn=TRIP.every;
 }
 function startGame(){ if(S.phase==='title'&&S.pt>.3&&$('panel').hidden){ $('btn-play').blur(); startCount(true); } }
 function startCount(first){
@@ -2366,7 +2381,7 @@ function morphTick(dt){
   const P=S.phase; if(P==='intro'||P==='windup'||P==='charge'||P==='break') return;
   let m=S.morph;
   if(!m){ if(RB.skin===SAVE.skin||!$('panel').hidden) return;
-    if(P==='title'&&S.pt<MORPH.wait) return;
+    if(P==='title'&&(S.pt<MORPH.wait||S.trip)) return;
     const n=rbFetch(SAVE.skin); if(!(n.flutuar&&n.acelerar&&n.vitoria)) return;      /* waits for the pictures, so the outfit is there when the light fades */
     if(reduce||(P!=='title'&&P!=='count')){ rbLoad(SAVE.skin); return; }
     m=S.morph={t:0,id:SAVE.skin,col:SKIN_COL[SAVE.skin]||'#8fd0fb',done:false,sp:[]};
@@ -2433,6 +2448,7 @@ function rbTick(dt){
   if(P==='dead'||P==='over') want='derrota';
   else if(busy) want=RB.clip;
   else if(P==='break'||(P==='play'&&hero.thrust>(RB.clip==='acelerar'?.4:.6))) want='acelerar';
+  else if(P==='title'&&S.trip){ if(S.trip.go) want='acelerar'; }
   else if(P==='title'){ RB.wave-=dt; if(RB.wave<=0){ RB.wave=rand(5,9); if(rbHi()) RB.hi=0; else want='acenar'; } }
   if(RB.hi!=null&&((RB.hi+=dt)>HI_T||want!=='flutuar')) RB.hi=null; rbPlay(want); RB.t+=dt; RB.run+=dt; RB.mix=1;
   RB.lean+=((P==='play'?smooth(.22,.9,hero.thrust||0):RB.clip==='acelerar'?1:0)-RB.lean)*Math.min(1,dt*6);
@@ -4515,16 +4531,16 @@ function update(dt){
       hero.rot=Math.sin(S.pt*3.2)*.13*(1-e)+.1*e; hero.pose=lerpPose(POSES.cheer,POSES.fly,smooth(.5,1,u)); hero.thrust=.55; hero.mood='happy';
       for(const s of S.shards){ if(S.pt<s.delay) continue; s.age+=dt; s.vy+=1300*dt; s.x+=s.vx*dt; s.y+=s.vy*dt; s.rot+=s.vr*dt; }
       if(S.pt>.45&&!S.titleShown){ S.titleShown=true; const tt=$('title'); tt.classList.remove('retry','going','counting','menu'); $('count').textContent=''; tt.hidden=false; tone(196,.9,'triangle',.16,196); }
-      if(S.pt>1.3){ setPhase('title'); S.shards=[]; S.rise=false; S.chat=rand(5,8); $('title').classList.add('menu'); voice('hello'); }
+      if(S.pt>1.3){ setPhase('title'); S.shards=[]; S.rise=false; S.trip=null; S.tripIn=TRIP.every; S.chat=rand(5,8); $('title').classList.add('menu'); voice('hello'); }
       break; }
     case 'title': { pickTick(dt);
       const sp=titleSpot(), up=S.rise?1-easeOut(clamp(S.pt/.7,0,1)):0;   // waits here until Play
-      if(S.pt>S.chat){ S.chat=S.pt+rand(8,14); voice(['hum','hello','ask'][Math.random()*3|0]); }
+      if(S.pt>S.chat&&!S.trip){ S.chat=S.pt+rand(8,14); voice(['hum','hello','ask'][Math.random()*3|0]); }
       hero.sx=sp.x; hero.ss=sp.s; hero.sy=sp.y+up*H*.7+Math.sin(t*2)*7*K*m; hero.rot=.1+Math.sin(t*1.3)*.04; hero.thrust=.5+.1*Math.sin(t*9); hero.pose=POSES.fly; hero.mood='happy';
-      if(!S.morph) hero.sq=null; if(S.shy){ const q=S.shy, e=Math.pow(Math.max(0,1-(q.t+=dt)/SHY),1.6); if(q.t>=SHY_ALL) S.shy=null; else if(e>0){ hero.sx+=Math.sin(q.t*58)*6*hero.ss*e*m; hero.rot+=Math.sin(q.t*49+1)*.055*e*m; const z=.05*e*Math.sin(q.t*30); hero.sq=[1+z,1-z]; } }
+      if(!S.morph) hero.sq=null; if(S.shy){ const q=S.shy, e=Math.pow(Math.max(0,1-(q.t+=dt)/SHY),1.6); if(q.t>=SHY_ALL) S.shy=null; else if(e>0){ hero.sx+=Math.sin(q.t*58)*6*hero.ss*e*m; hero.rot+=Math.sin(q.t*49+1)*.055*e*m; const z=.05*e*Math.sin(q.t*30); hero.sq=[1+z,1-z]; } } tripTick(dt,sp);
       break; }
     case 'count': {
-      S.shy=null; hero.sq=null;
+      S.shy=null; S.trip=null; hero.sq=null;
       const C=S.count, n=3-Math.floor(S.pt/C.step);
       if(n!==C.n&&n>0){ C.n=n; const c=$('count'); c.textContent=n; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); tone(440,.16,'triangle',.18); }
       const e=smooth(0,1,S.pt/(C.step*2.2)), f=C.from;
@@ -4724,7 +4740,7 @@ function gpPoll(){
   if(dir!==GP.dir){ GP.dir=dir; GP.rep=t+380; GP.free=!!dir&&step()===false; } else if(dir&&!GP.free&&t>GP.rep){ GP.rep=t+140; GP.free=step()===false; }      /* free: no button that way, so the page itself moves for as long as it is held */
   gpGlide(id,Math.abs(sy)>.2?sy:GP.free?(dir==='u'?-1:dir==='d'?1:0):0,t);
   if(t-GP.t0<260) return;      /* a press meant for the rocket does not choose on a screen that has just opened */
-  if(id==='title'&&!S.morph&&(hit(10)||hit(11))) giggle();      /* a stick pressed in: the same as a click on her */
+  if(id==='title'&&!S.morph&&!S.trip&&(hit(10)||hit(11))) giggle();      /* a stick pressed in: the same as a click on her */
   if(id==='paused'&&(hit(9)||hit(1))){ setPaused(false); return; }
   if(id==='panel'&&(hit(1)||hit(9))){ closePanel(); return; }
   if(id==='unlock'&&hit(1)){ unlockNext(false); return; }
