@@ -151,6 +151,7 @@ html.fit{height:calc(100% + var(--gap,0px))} html.fit body{transform:translateZ(
 .logo-sub{font:600 clamp(12px,2vw,26px)/1 var(--font-display);letter-spacing:.5em;margin-right:-.5em;
   text-transform:uppercase;color:#ffb37a;text-shadow:0 0 18px rgba(242,106,27,.7)}
 @keyframes logoIn{from{opacity:0;transform:scale(1.7);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+#fly{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
 #title.retry .logo{display:none}
 #menu{display:none;position:absolute;left:50%;bottom:clamp(26px,7vh,72px);transform:translateX(-50%);
   flex-direction:column;align-items:stretch;gap:clamp(11px,1.7vh,16px);min-width:min(280px,78vw);pointer-events:auto;animation:menuIn .45s .1s ease both}
@@ -165,6 +166,16 @@ html.fit{height:calc(100% + var(--gap,0px))} html.fit body{transform:translateZ(
 @media (max-aspect-ratio:23/20) and (min-width:700px){.mini{padding-left:10px;padding-right:10px}}      /* a tall window: the menu is as wide as its words, so they keep some air at the sides */
 @media (max-aspect-ratio:23/20) and (max-width:699px){#menu{min-width:min(92vw,400px)}.minis{gap:8px}.mini{font-size:11px}}
 @media (max-height:480px){.minis{margin-top:9px;gap:7px}.mini{padding:7px 0;gap:7px;font-size:11px;border-radius:13px;--s:28px}}
+/* under the mouse (or chosen with the keys or the controller) each drawing moves in its own way: the robot rocks and hops, the astronaut floats, the lightning crackles, the planet sways */
+.mini svg{transform-origin:50% 60%}
+.mini:is(.gpf,:focus-visible) svg{animation:var(--mv)}
+@media (hover:hover){.mini:hover svg{animation:var(--mv)}}
+#btn-skins{--mv:mvRobot .9s ease-in-out infinite} #btn-astros{--mv:mvAstro 2.4s ease-in-out infinite} #btn-powers{--mv:mvBolt .95s linear infinite} #btn-zones{--mv:mvPlanet 2.2s ease-in-out infinite}
+@keyframes mvRobot{0%,100%{transform:none}20%{transform:translateY(-9%) rotate(-9deg)}40%{transform:none}65%{transform:translateY(-9%) rotate(9deg)}85%{transform:scale(1.05,.95)}}
+@keyframes mvAstro{0%,100%{transform:none}25%{transform:translate(5%,-9%) rotate(8deg)}50%{transform:translate(0,-13%) rotate(0)}75%{transform:translate(-5%,-6%) rotate(-8deg)}}
+@keyframes mvBolt{0%,46%,100%{transform:none;color:var(--c)}8%{transform:translate(-5%,3%) rotate(-7deg) scale(1.1);color:#fff}16%{transform:translate(5%,-3%) rotate(6deg) scale(1.12);color:var(--c)}24%{transform:translate(-3%,-2%) rotate(-4deg) scale(1.08);color:#fff}34%{transform:scale(1.04);color:var(--c)}}
+@keyframes mvPlanet{0%,100%{transform:none}25%{transform:rotate(-13deg) scale(1.04)}75%{transform:rotate(13deg) scale(1.04)}}
+@media (prefers-reduced-motion:reduce){.mini svg{animation:none!important}}
 @media (prefers-reduced-motion:reduce){.mini{transition:none}.mini:is(:hover,.gpf),.mini:focus-visible,.mini:active{transform:none}}
 #menu .btn.hero{height:clamp(56px,8.8vh,86px);font-size:clamp(19px,3vh,29px)}
 #menu .btn.hero i svg,#menu .btn.hero svg{width:1.25em;height:1.25em}
@@ -2231,18 +2242,28 @@ function resetRun(){ S.eased=EASE.n>=EASE.after; S.inter=null; S.interV=0; S.int
 function titleSpot(){ return W/H>1.15?{x:W*(onPhone()?.285:.31),y:H*.6,s:1.3*K/(onPhone()?PHONE.zoom:1)}:{x:W/2,y:H*.4,s:K}; }
 /* once every 15 seconds on the start screen she takes off: a dip, up and out over the top of the screen, and a moment later she comes back from deep in the sky, a dot that grows until she is in her place again, giggling on the way, and waves.
    The clock stands still while something else is going on (a page open, a prize, a change of outfit, a tickle). S.trip.t: seconds since the dip; far: where in the sky she comes from */
-const TRIP={every:15,dip:.38,up:.72,away:.9,back:2.5,laugh:1,far:.022,at:[.05,.2]};
+const TRIP={every:15,dip:.38,up:1.3,near:4.4,away:.9,back:2.5,laugh:1,far:.022,at:[.05,.2]};
 function tripTick(dt,sp){
   let q=S.trip; if(!q){ if(reduce||S.morph||S.shy||S.rise&&S.pt<.8||UN||!$('panel').hidden||RB.skin!==SAVE.skin) return; if((S.tripIn-=dt)>0) return; q=S.trip={t:0,go:false,home:false}; S.tripIn=TRIP.every; }
   q.t+=dt; S.tripIn-=dt; hero.sq=null; let k=q.t; const y0=hero.sy;
   if(k<TRIP.dip){ const e=Math.sin(k/TRIP.dip*Math.PI/2); hero.sy=y0+26*sp.s*e; hero.rot-=.1*e; hero.sq=[1+.07*e,1-.07*e]; hero.thrust=.25; return; }
-  k-=TRIP.dip; if(!q.go){ q.go=true; burst(.75,'bandpass',300,2400,.13); }
-  if(k<TRIP.up){ const u=k/TRIP.up, e=Math.pow(u,2.1), z=.1*(1-smooth(0,.5,u)); hero.sy=lerp(y0+26*sp.s,-190*sp.s,e); hero.sx=sp.x; hero.rot+=lerp(-.1,.05,smooth(0,.6,u)); hero.sq=[1-z,1+z]; hero.thrust=1; hero.mood='focus'; return; }
+  k-=TRIP.dip; if(!q.go){ q.go=true; burst(1.35,'bandpass',260,2600,.16); }
+  if(k<TRIP.up){ const u=k/TRIP.up, v=u*u*(2.2-1.2*u), g=1/(1-v*(1-1/TRIP.near)), e=(g-1)/(TRIP.near-1), m=sp.s*TRIP.near*112, z=.1*(1-smooth(0,.4,u));      /* straight at the glass: she grows as something does that comes closer and closer, goes by over the whole menu and leaves through the top right corner */
+    hero.ss=sp.s*g; hero.sx=lerp(sp.x,W+m*.75,Math.pow(e,.82)); hero.sy=lerp(y0+26*sp.s,-m,Math.pow(e,1.12)); hero.rot+=lerp(-.1,.5,smooth(0,.75,u)); hero.sq=[1-z,1+z]; hero.thrust=1; hero.mood='focus'; q.over=true; return; }
+  q.over=false;
   k-=TRIP.up; if(k<TRIP.away){ hero.sx=sp.x; hero.sy=-900; hero.thrust=0; return; }
   k-=TRIP.away; if(k>TRIP.laugh&&!q.home){ q.home=true; voice('laugh'); }
   if(k<TRIP.back){ const u=k/TRIP.back, e=1-Math.pow(1-u,2.2), g=TRIP.far/(1-e*(1-TRIP.far)), n=Math.sin(u*Math.PI);      /* the size of something that comes closer at a steady pace, easing in at the end; the way across the screen goes with the size, as it would for a real distance */
     hero.ss=sp.s*g; hero.sx=lerp(W*TRIP.at[0],sp.x,Math.pow(g,.5)); hero.sy=lerp(H*TRIP.at[1],y0,Math.pow(g,.62))-n*H*.05; hero.rot=lerp(.42,hero.rot,smooth(.35,1,u))+Math.sin(u*9)*.07*(1-u); hero.thrust=lerp(1,.5,smooth(.6,1,u)); return; }
   S.trip=null; RB.wave=.1; S.chat=S.pt+rand(6,10); }
+/* while she comes at the glass she is painted on a sheet of her own (#fly) that lies over the menu. It exists only for that second, and lets every click through */
+let GLASS=null;
+function flyOver(){ const on=S.phase==='title'&&S.trip&&S.trip.over; if(!on){ if(GLASS){ GLASS.remove(); GLASS.width=GLASS.height=0; GLASS=null; } return false; }
+  const n=Math.min(DPR,2); if(!GLASS){ GLASS=document.createElement('canvas'); GLASS.id='fly'; GLASS.setAttribute('aria-hidden','true'); document.body.appendChild(GLASS); GLASS.jet=[]; } const w=Math.round(W*n), h=Math.round(H*n); if(GLASS.width!==w||GLASS.height!==h){ GLASS.width=w; GLASS.height=h; }
+  const c=GLASS.getContext('2d'), j=jetAt(), cs=Math.cos(hero.rot), sn=Math.sin(hero.rot), J=GLASS.jet; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,w,h); c.setTransform(n,0,0,n,0,0); c.globalAlpha=1; c.globalCompositeOperation='source-over';
+  J.push([hero.sx+(j.x*cs-j.y*sn)*hero.ss,hero.sy+(j.x*sn+j.y*cs)*hero.ss,hero.ss,S.t]); while(J.length&&S.t-J[0][3]>.4) J.shift();
+  c.globalCompositeOperation='lighter'; for(const f of J){ const a=(S.t-f[3])/.4, z=f[2]*(26+34*a); c.globalAlpha=.34*(1-a); c.drawImage(a<.3?GLOW.white:GLOW.orange,f[0]-z,f[1]-z+f[2]*46*a,z*2,z*2); } c.globalAlpha=1; c.globalCompositeOperation='source-over';
+  drawHero(c); return true; }
 /* touched on the title screen: she shivers, as if it tickled */
 const SHY=.75, SHY_ALL=1.7;      /* how long she shivers, and how long the face lasts */
 const onHero=e=>S.phase==='title'&&!S.morph&&!S.trip&&$('panel').hidden&&!e.target.closest('button,a,input')&&Math.hypot(e.clientX-hero.sx,(e.clientY-hero.sy)*.9)<105*hero.ss;
@@ -3082,9 +3103,10 @@ function hurt(cause,o,lim){
 }
 /* the big fixtures of the ship and of the whale do not vanish when she runs into them: they shudder, very lightly, and stay where they are, and she goes straight on, blinking, past them.
    Her path does not change by a hair, and a fixture that has hit her once cannot do it again (o.met), so it costs exactly what it did when it blew up */
-const FIXED=['pillar','gate','press','steam'];
+const FIXED=['pillar','gate','press','steam'], JELLY=1;      /* in the whale everything is alive: no shudder and no dent there, it wobbles like jelly for JELLY seconds and settles */
+const jelly=o=>Math.sin((JELLY-o.jolt)*19)*Math.pow(o.jolt/JELLY,1.6);
 function bump(o){
-  o.met=true; o.jolt=reduce?0:.3; S.shake=reduce?0:3; const soft=S.hull&&S.hull.whale; let bx=(o.x+hero.x)/2, by=hero.y, bd=1e9, bi=0;
+  const soft=S.hull&&S.hull.whale; o.met=true; o.jolt=reduce?0:soft?JELLY:.3; S.shake=reduce?0:soft?2:3; let bx=(o.x+hero.x)/2, by=hero.y, bd=1e9, bi=0;
   obRects(o).forEach((q,i)=>{ const x=clamp(hero.x,q[0],q[2]), y=clamp(hero.y,q[1],q[3]), d=Math.hypot(x-hero.x,y-hero.y); if(d<bd){ bd=d; bx=x; by=y; bi=i; } });
   if(!soft&&o.type!=='steam'&&!(o.type==='press'&&bi)){ const q=o.type==='gate'?(bi?1:-1):o.s, end=Math.abs(hero.y-by)>Math.abs(hero.x-bx); o.dent={q,end,side:hero.x>o.x+o.w/2?1:-1,x:clamp(bx-o.x,-o.w*.3,o.w*.3),y:by-dentTip(o,q)}; }      /* the ship is metal: it keeps a dent */
   for(let i=0;i<14;i++){ const a=rand(0,6.283), v=rand(70,320); addPart(bx,by,Math.cos(a)*v-S.speed*.5,Math.sin(a)*v,rand(.2,.5),6,1,soft?(i%2?GLOW.cyan:GLOW.white):(i%3?GLOW.orange:GLOW.white),.95,true); }
@@ -4352,7 +4374,7 @@ function dentMachine(c,o,t){
 }
 function drawMachine(c,o,t){
   if(o.dent&&S.hull&&!S.hull.whale){ dentMachine(c,o,t); return; }
-  if(!S.hull) return; const e=hullEdge(o.s), s=o.s; c.save(); c.lineJoin='round'; c.strokeStyle=HINK; if(o.jolt>0) c.translate(Math.sin(o.jolt*75)*o.jolt*7,0);      /* shuddering from the bump */
+  if(!S.hull) return; const e=hullEdge(o.s), s=o.s; c.save(); c.lineJoin='round'; c.strokeStyle=HINK; if(o.jolt>0){ if(!S.hull.whale) c.translate(Math.sin(o.jolt*75)*o.jolt*7,0); else { const a=jelly(o); if(o.type==='gate'){ c.translate(o.x,0); c.scale(1+a*.06,1); c.translate(-o.x,0); } else { c.translate(o.x,e); c.transform(1+a*.03,0,a*.07,1-a*.03,0,0); c.translate(-o.x,-e); } } }      /* shuddering from the bump */
   if(S.hull.whale){ if(BGP.whale) whaleArt(c,o,t,e,s); c.restore(); return; }
   if(BGP['ship-'+MART[o.type]]&&machineArt(c,o,t,e,s)){ c.restore(); return; }
   const steel=(w,a,b,d)=>{ const g=c.createLinearGradient(-w/2,0,w/2,0); g.addColorStop(0,a); g.addColorStop(.32,b); g.addColorStop(1,d); return g; };
@@ -4726,7 +4748,7 @@ const SAVERS={ninja:.44,bolt:.44,ghost:.38,life:.31}, drawW=p=>1-(SAVERS[p.id]||
 function baseSpeed(){ return 340*clamp(WW/900,.62,1); }
 
 function render(){
-  const c=ctx, P=S.phase, t=S.t;
+  const c=ctx, P=S.phase, t=S.t, over=flyOver();
   if(P==='saved') svRbDraw();
   const ox=(Math.random()-.5)*2*S.shake*DPR, oy=(Math.random()-.5)*2*S.shake*DPR;
   c.setTransform(DPR,0,0,DPR,ox,oy); c.globalAlpha=1; c.globalCompositeOperation='source-over';
@@ -4761,7 +4783,7 @@ function render(){
   view(c,ox,oy);
   drawParts(c,true); drawHullFore(c); drawHoops(c,true); superNear(c);
   c.setTransform(DPR,0,0,DPR,0,0);
-  drawFront(c,t); if(own>0){ c.save(); c.globalAlpha=own; if(own===1) drawMorph(c); drawHero(c); if(own===1){ drawPage(c); drawMorph(c,true); } c.restore(); c.setTransform(DPR,0,0,DPR,0,0); c.globalAlpha=1; } drawDark(c,t); drawLens(c,t); bloom(c); drawGulp(c); drawWord(c,t); drawEmbFly(c);
+  drawFront(c,t); if(own>0){ c.save(); c.globalAlpha=own; if(own===1) drawMorph(c); if(!over) drawHero(c); if(own===1){ drawPage(c); drawMorph(c,true); } c.restore(); c.setTransform(DPR,0,0,DPR,0,0); c.globalAlpha=1; } drawDark(c,t); drawLens(c,t); bloom(c); drawGulp(c); drawWord(c,t); drawEmbFly(c);
   if(was) [hero.sx,hero.sy,hero.ss]=was;
   /* the corners fall into the dark of the zone's own colour */
   let vr=0,vg=0,vb=0; for(const m of zoneMix()){ const z=(ZONES[m[0]].air||'0,0,255').split(','); vr+=z[0]*m[1]*.05; vg+=z[1]*m[1]*.035; vb+=z[2]*m[1]*.06; }
