@@ -492,6 +492,22 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
   .reel-row b{font-size:15px}
 }
 @media (max-height:340px){#rescue .quote{display:none}}
+/* a phone lying down with the whole screen to itself: everything a size smaller. Robotina rises over the astronaut's left shoulder, so the pair as a whole, not the astronaut alone, stands in the middle of its half */
+@media (min-aspect-ratio:1/1) and (min-height:341px) and (max-height:480px) and (pointer:coarse){
+  #rescue{gap:48px;padding-left:46px}
+  .sv-stage{top:7vh;left:14px}
+  .sv-fig img{height:min(64vh,42vw)}
+  .rs-info{width:270px;max-width:none}
+  #rescue h2{font-size:28px}
+  #rescue .quote{font-size:13.5px;margin-top:8px}
+  .reel-box{width:216px;margin:18px 0 16px;gap:7px}
+  .reel-box small{font-size:10.5px}
+  .reel{--rh:24px;border-radius:12px;border-width:2px;margin-bottom:5px;box-shadow:0 5px 0 color-mix(in srgb,var(--c,#8fd0fb) 45%,#000)}
+  .reel::after{border-width:2px 0}
+  .reel-row{gap:10px} .reel-row .art{border-right-width:2px} .reel-row svg{width:16px;height:16px;filter:none} .reel-row b{font-size:12.5px}
+  .reel-desc,.reel-desc.two{width:270px;min-height:44px;font-size:12.5px;margin-top:8px} .reel-desc b{font-size:15px;margin-bottom:5px} .reel-desc em{font-size:12.5px;margin-top:5px}
+  #btn-sv{height:40px;min-width:150px;font-size:14px}
+}
 @media (prefers-reduced-motion:reduce){.sv-rb,.sv-rb canvas,#rescue.out .sv-rb,.sv-fig,.sv-fig>div,.sv-fig .pt,.reel.won::after,.sv-burst,#rescue::before,#rescue::after,#pick::before,#pick::after,.card,#rescue.out,#rescue.out *,#rescue.out .sv-stage::after,.reel.party{animation:none}.sv-fig .vz{display:none!important}}
 /* choosing a power: the same game backdrop as the rescue, and the powers dealt as cards in their own colour, with a thick lower edge like something you can press */
 #pick{z-index:4;overflow:hidden;
@@ -1007,13 +1023,16 @@ function zoomAbout(z){
   if(ASTRO.on){ ASTRO.x+=dx; ASTRO.y+=dy; }
   hero.x+=dx; hero.y+=dy;
 }
-const heroX=()=>Math.max(150,W/K0*.2)+(WW-W/K0)/2;      /* her place on the screen, whatever the zoom */
+const heroX=()=>(onPhone()?W/K0*PHONE.x:Math.max(150,W/K0*.2))+(WW-W/K0)/2;      /* her place on the screen, whatever the zoom */
 const art={ox:0,oy:0,u:1};
 function measureArt(){
   const r=$('artbox').getBoundingClientRect();
   if(r.height>0){ art.u=r.height*.95/135; art.ox=r.left+r.width/2-120*art.u; art.oy=r.bottom-135*art.u; }
 }
 const TOUCH=matchMedia('(pointer:coarse)');
+/* a phone lying down: the picture comes closer by `zoom`, she flies further to the left (`x`, a share of the screen; a computer has .2), which gives back the distance to react that the zoom takes,
+   and everything comes at `pace`, the same as the help after two early losses. The points run as on a computer */
+const PHONE={zoom:1.12,x:.155,pace:.8}, onPhone=()=>TOUCH.matches&&H<=480;
 let HUD=1;      /* size of what stands around the flight: 1 on a computer, less on a phone lying down */
 /* the lengths the low-screen styles use, each at its new size and on a whole dot of the screen. Icons: [name, size of one of their squares, squares across, smallest scale] */
 function hudSizes(){
@@ -1027,7 +1046,7 @@ function resize(){
   DPR=Math.min(window.devicePixelRatio||1,2);
   W=Math.max(1,cv.clientWidth); H=Math.max(1,cv.clientHeight);
   cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
-  K0=Math.max(Math.min(W/1000,H/620),H/900,.2); setZoom(ZOOM);
+  K0=Math.max(Math.min(W/1000,H/620),H/900,.2)*(onPhone()?PHONE.zoom:1); setZoom(ZOOM);
   hudSizes();
   measureArt();
 }
@@ -2150,14 +2169,14 @@ function impact(){
 /* A hand for whoever keeps falling early: after EASE.after flights in a row lost before level EASE.level, the next one is slower by EASE.cut, and so are the ones after it, until a flight gets that far.
    In the flight itself the speed comes back bit by bit from that level to EASE.back. Nothing on screen tells it. Kept only until the page is closed */
 const EASE={after:2,level:10,back:15,cut:.2,n:0};
-const easeK=()=>S.eased?1-EASE.cut*(1-smooth(EASE.level,EASE.back,S.level||0)):1;
+const easeK=()=>(S.eased?1-EASE.cut*(1-smooth(EASE.level,EASE.back,S.level||0)):1)*(onPhone()?PHONE.pace:1);
 function resetRun(){ S.eased=EASE.n>=EASE.after; S.inter=null; S.interV=0; S.interDue=false; S.hullDark=false; S.hullWhale=false; S.whales=0; S.gulp=null; S.bye=null; S.emb=embDeal(); S.superDue=false; S.super=null; S.bonus=null; S.bonusDue=false; S.hull=null; S.hullDue=false; S.ships=0; S.bonuses=0; S.obstacles=[]; S.parts=[]; S.dist=0; S.score=0; S.nextGap=1100;
   S.level=0; S.zoneHold=0; S.nextLv=lvAt(1); S.lvOff=0; S.freeLv=0; S.lives=0; S.lifeTop=0; hud.xT=0; hud.fT=0; S.core=3; hud.n=0; hud.c=3; hud.dropT=0; S.bolts=0; S.pend=0; S.triple=0; S.jacks=0; S.chain=false; S.pw={magnet:0,heat:0}; S.inv=0; S.picks=null; S.astro=null; S.astroDue=false; S.astroAt=0; S.astroLv=ASTRO_EVERY; S.jack=false; S.jackT=null;
   S.won=[]; S.colorWon=false; S.runSaved=0; S.runA=[]; S.cycle=0; S.back=null; S.dodge=null; S.splat=null; S.fry=null; S.fling=null; S.suck=null; hero.sq=null; S.zaps=[]; S.zapT=0; S.toastT=0; $('toast').classList.remove('on'); $('pick').hidden=true; $('rescue').hidden=true; S.spin=null;
   S.tiny=0; S.wide=0; S.zu=null; S.ghost=0; S.slow=0; S.slowK=0; S.had={}; S.ninja=0; S.tinyK=1; S.tk=0; S.zone=0; S.zoneFrom=0; S.zoneT=1; S.zoneAge=0; S.driftFrom=0;
   hero.vy=0; hero.heat=0; segSet($('score'),pad(0)); segSet($('hi-n'),pad(S.best)); hud(); }
 /* the start screen: Robotina to one side on wide screens so the menu has room to grow */
-function titleSpot(){ return W/H>1.15?{x:W*(H<=480&&TOUCH.matches?.285:.31),y:H*.6,s:1.3*K}:{x:W/2,y:H*.4,s:K}; }
+function titleSpot(){ return W/H>1.15?{x:W*(onPhone()?.285:.31),y:H*.6,s:1.3*K/(onPhone()?PHONE.zoom:1)}:{x:W/2,y:H*.4,s:K}; }
 /* touched on the title screen: she shivers, as if it tickled */
 const SHY=.75, SHY_ALL=1.7;      /* how long she shivers, and how long the face lasts */
 const onHero=e=>S.phase==='title'&&!S.morph&&$('panel').hidden&&!e.target.closest('button,a,input')&&Math.hypot(e.clientX-hero.sx,(e.clientY-hero.sy)*.9)<105*hero.ss;
