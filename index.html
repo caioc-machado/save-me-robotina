@@ -786,6 +786,9 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
 .tally .seg{justify-content:center}
 #newbest{color:#ffb37a}
 .tally .rec :is(span,.seg){color:#ffd27a}.tally .rec .seg{filter:drop-shadow(0 0 .28em rgba(255,210,122,.6))}      /* a new record: its number in gold */
+/* the astronauts' help after many losses in a row */
+.crew{display:flex;align-items:center;justify-content:center;gap:10px;margin:clamp(12px,2.6vh,24px) 0 0;font:600 clamp(14px,1.5vw,18px)/1.2 var(--font-game);color:#ffd27a} .crew[hidden]{display:none}
+.crew svg{width:24px;height:24px;flex:none;color:#7fe0ff} .crew svg.h{color:#ff7a8a}
 #over .foot{font:500 14px/1.5 var(--font-game);letter-spacing:.04em;color:#93a7c8;margin:18px 0 0}
 
 /* short screens (a phone on its side): drop the chip and tighten, so every button fits */
@@ -929,6 +932,7 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
     <div><span id="o-level-label">Level</span><b class="seg" id="o-level" role="img"></b></div>
     <div><span>Saved</span><b class="seg" id="o-saved" role="img"></b></div>
   </div>
+  <p class="crew" id="o-crew" hidden><i data-px="astro"></i><span>The astronauts sent you an extra heart!</span><i class="h" data-px="life"></i></p>
   <div class="row">
     <button id="btn-retry" class="btn primary" type="button">Fly again</button>
     <button id="btn-home" class="btn ghost" type="button">Main menu</button>
@@ -1734,7 +1738,8 @@ function fxTick(dt){
   for(const o of S.obstacles) if(o.type==='comet'&&o.x<WW+160&&Math.random()<dt*34) addPart(o.x+rand(10,34),o.y+rand(-12,12),rand(60,190),rand(-24,24),rand(.35,.8),rand(6,11),1,Math.random()<.5?GLOW.cyan:GLOW.white,.8,false);
 }
 /* watches how long real frames take and drops the costliest effects if the device cannot keep up */
-function fxPace(ms){ if(ms>180||S.paused||document.hidden) return; FX.ema+=(ms-FX.ema)*.03; if(++FX.n>150&&FX.ema>25&&FX.q>0){ FX.q--; FX.n=0; FX.ema=16; } }
+if(TOUCH.matches) FX.q=1;      /* a phone or tablet starts without the finest lights: starting with all of them made the first seconds stutter, until they were given up one by one */
+function fxPace(ms){ if(ms>180||S.paused||document.hidden) return; FX.ema+=(ms-FX.ema)*.03; if(++FX.n>(TOUCH.matches?70:150)&&FX.ema>25&&FX.q>0){ FX.q--; FX.n=0; FX.ema=16; } }
 /* ================= scenery: the trip goes through zones; every 2 levels the sky fades into the next one ================= */
 /* per zone: the colour the nebula takes (r,g,b,strength), soft glows (x,y,size,r,g,b,strength) and suns (x,y,r,g,b,strength) */
 const ZONES=[
@@ -2198,7 +2203,7 @@ function enterTitle(){
 function startGame(){ if(S.phase==='title'&&S.pt>.3&&$('panel').hidden){ $('btn-play').blur(); startCount(true); } }
 function startCount(first){
   setPhase('count'); voice('ok'); S.count.first=first; S.count.step=first?.72:.48; S.count.n=0;
-  resetRun();
+  resetRun(); crewHeart();
   hero.x=heroX(); hero.y=WH*.42;
   if(!first){ hero.sx=-140*K; hero.sy=H*.4; hero.ss=.5*K; hero.rot=.3; }
   S.count.from={sx:hero.sx,sy:hero.sy,ss:hero.ss,rot:hero.rot};
@@ -2228,7 +2233,7 @@ function showOver(){
   $('why').textContent = home ? 'Every astronaut saved in a single flight.' : S.cause==='burn' ? 'Robotina dropped out of orbit and into the atmosphere.' : S.hull&&S.hull.whale&&S.hull.in ? 'Robotina got tangled up inside the whale.' : S.hull&&S.hull.in&&!S.hull.out ? 'Robotina got caught in the ship\'s machinery.' : 'Robotina ran into space junk.';
   segSet($('o-score'),pad(S.score)); segSet($('o-level'),lvShown()); $('o-level-label').innerHTML='Level'+medalTag(medals()); segSet($('o-saved'),String(S.runSaved).padStart(2,'0')); segSet($('o-best'),pad(S.best));
   const l=$('o-best-label'); l.textContent=S.newBest?'New best':'Best'; l.id='o-best-label'; l.parentNode.classList.toggle('rec',!!S.newBest);
-  $('hud').hidden=true; showUnlock(S.won,()=>{ $('over').hidden=false; });
+  $('o-crew').hidden=!crewHelps(); $('hud').hidden=true; showUnlock(S.won,()=>{ $('over').hidden=false; });
 }
 
 /* ================= levels, powers and rescues ================= */
@@ -2744,6 +2749,9 @@ function hud(){ embHud();
   $('bolts').textContent=S.bolts; $('btn-bolt').setAttribute('aria-label','Lightning: '+S.bolts+' left');
   { const n=S.pend||0, b=$('btn-power'); if(n>0) S.had.power=true; b.hidden=!S.had.power; b.classList.toggle('off',n<1); b.setAttribute('aria-disabled',n<1); $('pends').textContent=n; b.setAttribute('aria-label','Power up: '+n+' waiting'); }      /* the same for the power-up button */
 }
+/* after 5 early losses in a row (the same count as the slower flight, see EASE) the astronauts help: every flight starts with one extra heart until she gets past the first levels. The result screen says so */
+const CREW=5, crewHelps=()=>EASE.n>=CREW;
+function crewHeart(){ if(crewHelps()){ S.lives=1; hud(); } }
 const ASTRO_EVERY=5;      /* levels from one astronaut to the next */
 /* The level is shown with two digits: after 99 comes 00 again, and every hundred leaves a medal next to the astronauts. S.level itself goes on counting, so the points, the astronauts and the difficulty carry on from where they were */
 const medals=()=>Math.floor((S.level||0)/100), lvShown=()=>String((S.level||0)%100).padStart(2,'0'), medalTag=n=>n>0?'<i class="medals" role="img" aria-label="'+n+(n>1?' medals':' medal')+'">'+PIX(PXI.medal)+(n>1?n:'')+'</i>':'';
