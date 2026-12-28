@@ -233,6 +233,9 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
   transform:translate(-50%,-50%);text-shadow:0 0 40px rgba(60,160,255,.9),0 6px 0 rgba(0,0,0,.35);
   font-variant-numeric:tabular-nums}
 #count.pop{animation:pop .5s cubic-bezier(.2,1.5,.4,1)}
+@media (min-aspect-ratio:1/1) and (max-height:480px) and (pointer:coarse){      /* a phone lying down: small words, so the flight stays in view during the count */
+  #tips #ready{font-size:15px;margin-bottom:4px} #tips #keys{font-size:11.5px} #tips .ps{margin-top:2px} #tips{bottom:13vh} #count{font-size:72px}
+}
 @keyframes pop{from{transform:translate(-50%,-50%) scale(2.2);opacity:0}to{transform:translate(-50%,-50%);opacity:1}}
 
 /* ---------- HUD ---------- */
@@ -875,7 +878,7 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
   </nav>
   <div id="tips">
   <p id="ready">The game is about to start</p>
-  <p id="keys"><span class="kb">Hold <kbd>Space</kbd> to fire the jetpack.<span class="ps">To take a break, press <kbd>Enter</kbd>.</span></span><span class="pad">Hold <kbd data-b="a">A</kbd> to fire the jetpack.<span class="ps">To take a break, press <kbd data-b="s">Start</kbd>.</span></span><span class="tch">Hold the left side of the screen to fire the jetpack.<span class="ps">Tap the right side for a pirouette.</span></span></p>
+  <p id="keys"><span class="kb">Hold <kbd>Space</kbd> to fire the jetpack.<span class="ps">To take a break, press <kbd>Enter</kbd>.</span></span><span class="pad">Hold <kbd data-b="a">A</kbd> to fire the jetpack.<span class="ps">To take a break, press <kbd data-b="s">Start</kbd>.</span></span><span class="tch">Hold the left side of the screen to fire the jetpack.<span class="ps">To take a break, tap the pause button.</span></span></p>
   </div>
   <div id="count" aria-live="polite"></div>
 </section>
@@ -2258,7 +2261,7 @@ function resetRun(){ S.eased=EASE.n>=EASE.after; S.inter=null; S.interV=0; S.int
   S.tiny=0; S.wide=0; S.zu=null; S.ghost=0; S.slow=0; S.slowK=0; S.had={}; S.ninja=0; S.tinyK=1; S.tk=0; S.zone=0; S.zoneFrom=0; S.zoneT=1; S.zoneAge=0; S.driftFrom=0; S.zoneSeen=0; zoneHush();
   hero.vy=0; hero.heat=0; segSet($('score'),pad(0)); segSet($('hi-n'),pad(S.best)); hud(); }
 /* the start screen: Robotina to one side on wide screens so the menu has room to grow */
-function titleSpot(){ return W/H>1.15?{x:W*(onPhone()?.285:.31),y:H*.6,s:1.3*K/(onPhone()?PHONE.zoom:1)}:{x:W/2,y:H*.4,s:K}; }
+function titleSpot(){ return W/H>1.15?{x:W*(onPhone()?.22:.31),y:H*.6,s:1.3*K/(onPhone()?PHONE.zoom:1)}:{x:W/2,y:H*.4,s:K}; }
 /* once every 15 seconds on the start screen she takes off: a dip, up and out over the top of the screen, and a moment later she comes back from deep in the sky, a dot that grows until she is in her place again, giggling on the way, and waves.
    The clock stands still while something else is going on (a page open, a prize, a change of outfit, a tickle). S.trip.t: seconds since the dip; far: where in the sky she comes from */
 const TRIP={every:15,dip:.38,up:1.3,near:4.4,away:.9,back:2.5,laugh:1,far:.022,at:[.05,.42]};
@@ -4957,9 +4960,10 @@ addEventListener('keydown',e=>{
   else if(e.code==='Escape'){ if(!$('panel').hidden) closePanel(); else setPaused(true); }
 });
 addEventListener('keyup',e=>{ if(S.paused&&pauseBtn()) return; if(e.code==='Space'||e.code==='ArrowUp'){ held=false; if(S.phase!=='intro') e.preventDefault(); } });
-/* on a phone the screen has two halves in flight: held on the left it fires the jetpack, touched on the right it makes her turn. Each finger is followed by itself, so one can turn her while the other flies */
+/* on a phone the screen has two halves in flight: held on the left it fires the jetpack, touched on the lower right it fires the lightning, if there is any, and on the upper right it makes her turn.
+   The turn is a little secret: nothing on a phone tells the player about it. Each finger is followed by itself, so one can do this while the other flies */
 const FLY=new Set(), finger=e=>TOUCH.matches&&e.pointerType!=='mouse';
-cv.addEventListener('pointerdown',e=>{ e.preventDefault(); if(finger(e)){ if(e.isPrimary) FLY.clear(); if((S.phase==='play'||S.phase==='count')&&e.clientX>W/2){ twirl(); return; } FLY.add(e.pointerId); } held=true; });
+cv.addEventListener('pointerdown',e=>{ e.preventDefault(); if(finger(e)){ if(e.isPrimary) FLY.clear(); if((S.phase==='play'||S.phase==='count')&&e.clientX>W/2){ if(e.clientY<H/2) twirl(); else if(S.bolts>0) zap(); return; } FLY.add(e.pointerId); } held=true; });
 const letGo=e=>{ if(finger(e)){ if(!FLY.delete(e.pointerId)||FLY.size) return; } held=false; };
 addEventListener('pointerup',letGo); addEventListener('pointercancel',letGo);
 /* holding a finger down is how she flies: an iPhone would take it for a text selection and bring up its magnifier. Buttons and the pages that scroll keep their own touch */
