@@ -521,6 +521,13 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
   #pk-more{margin-top:15px;font-size:12.5px}
   #pk-more::before{width:44px;height:2px;margin-bottom:6px}
 }
+@media (min-height:341px) and (max-height:480px) and (min-width:641px) and (pointer:coarse){            /* a phone with the whole screen to itself: narrower cards, and the height left over goes to the picture */
+  #pick .cards{gap:18px;width:auto}
+  #pick .card{flex:0 0 184px}
+  #pick .card .art{height:78px}
+  #pick .card svg{width:48px;height:48px}
+  #pick .card kbd svg{width:16px;height:16px}
+}
 .cards{display:flex;gap:clamp(14px,2vw,26px);margin-top:clamp(22px,4vh,40px);flex-wrap:wrap;justify-content:center;width:min(880px,94vw)}
 .card{position:relative;flex:1 1 190px;max-width:250px;display:flex;flex-direction:column;align-items:stretch;text-align:center;padding:0 0 clamp(14px,2.4vh,20px);
   border-radius:16px;border:3px solid var(--c,#8fd0fb);background:#0c1538;color:#f2f7fc;cursor:pointer;font-family:var(--font-game);
@@ -651,6 +658,9 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
 @media (max-width:900px){.grid.rbs{gap:18px 12px}.rbs .tile{padding-bottom:13px}.rbs .tile .art{height:142px}.rbs .tile img{width:117px;height:132px}.rbs .tile span{font-size:13.5px;letter-spacing:.01em;margin:10px 5px 0}.rbs .tile em{font-size:12px;line-height:1.3;margin:6px 8px 0;padding-bottom:9px}.rbs .tile small{font-size:11.5px;letter-spacing:0;margin:8px 7px 0}}
 .rbs .tile:nth-last-child(2):nth-child(4n+1){grid-column:2}
 @media (max-width:520px){.grid.rbs{grid-template-columns:repeat(2,minmax(0,1fr))}.rbs .tile:nth-last-child(2):nth-child(4n+1){grid-column:auto}}
+/* a phone on its side: rows of three, a little bigger; the last row stays in the middle when it is not full */
+@media (max-height:480px) and (min-width:521px) and (pointer:coarse){.grid.rbs{grid-template-columns:repeat(6,minmax(0,1fr));gap:18px 14px} .rbs .tile,.rbs .tile:nth-last-child(2):nth-child(4n+1){grid-column:span 2} .rbs .tile:nth-last-child(2):nth-child(3n+1){grid-column:2/span 2} .rbs .tile:last-child:nth-child(3n+1){grid-column:3/span 2}
+  .rbs .tile .art{height:156px} .rbs .tile img{width:130px;height:147px} .rbs .tile span{font-size:15px} .rbs .tile em{font-size:12.5px;margin:6px 10px 0} .rbs .tile small{font-size:12px}}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
 /* sound and music, each with its own round 8-bit button, on the start screen (top corner) and in the pause */
 .snds{display:flex;gap:12px;margin:16px 0 0}
@@ -668,6 +678,9 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
 /* a small phone with a browser bar over the game: about 280 px are left */
 @media (max-height:340px){#menu{gap:5px} #menu .btn.hero{height:36px;font-size:16px} .minis{margin-top:6px;gap:6px} .mini{padding:5px 0;gap:4px;font-size:10px;--s:22px} #menu .snd{width:32px;height:32px} #menu .snd svg{width:16px;height:16px}}
 @media (max-height:340px) and (min-aspect-ratio:23/20){#menu{top:68%}}
+/* on a phone (a touch screen, lying down) one single distance, --mg, between everything in the menu, which stands clear of Robotina's hand */
+@media (max-height:480px) and (min-aspect-ratio:23/20) and (pointer:coarse){#menu{--mg:12px;gap:var(--mg);left:65.5%;min-width:320px} #menu .minis{margin-top:0;gap:var(--mg)} #menu .snds{margin-top:0;gap:var(--mg)}}
+@media (max-height:340px) and (min-aspect-ratio:23/20) and (pointer:coarse){#menu{--mg:9px}}
 /* the pause button only shows on touch screens; with a keyboard, Enter, P or Esc pause */
 @media (hover:hover) and (pointer:fine){#btn-pause{display:none!important}}      /* no pause button with a keyboard */
 @media not ((hover:hover) and (pointer:fine)){#keys .kb{display:none}}
@@ -680,21 +693,21 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
 #btn-pause svg{width:22px;height:22px}
 #btn-pause .i-play,#btn-pause.on .i-pause{display:none}
 #btn-pause.on .i-play{display:block}
-/* on a low screen (a phone on its side) everything around the flight gets smaller along with it. Nothing is stretched or squeezed: resize() gives each length its real size, --l16 being what 16px becomes,
+/* on a phone on its side (a low touch screen; a computer is left as it is) everything around the flight gets smaller along with it, down to half. Nothing is stretched or squeezed: resize() gives each length its real size, --l16 being what 16px becomes,
    always whole dots of the screen, and the 8-bit icons (--i-…) a whole number of dots for each of their squares, so they stay sharp. The score and the pause button shrink less, to stay readable and easy to hit;
    what can be pressed keeps an unseen edge around it, so a thumb still finds it */
-@media (max-height:559px){
-  .stats{left:var(--l16);top:var(--l16);gap:var(--l7);font-size:var(--l13)}
+@media (max-height:559px) and (pointer:coarse){
+  .stats{left:var(--l16);top:var(--l16);gap:var(--l7);font-size:var(--f13)}
   .stats .lv{gap:var(--l9);margin-bottom:var(--l7)} .stats .lv .seg{width:var(--i-c);font-size:var(--l26)}
   #lives{gap:var(--l4);min-height:var(--l32);max-width:var(--l360)} #lives svg{width:var(--i-h);height:calc(var(--i-h)*8/9)} #lives svg.core{width:var(--i-c);height:calc(var(--i-c)*8/9);margin-right:var(--l5)}
-  #pw{gap:var(--l11);max-width:var(--l360);margin-top:var(--l3)} #pw:not(:empty){padding-top:var(--l12)} .pwr{gap:var(--l7) var(--l14)} .pwc{gap:var(--l6)} .pwc svg{width:var(--i-p);height:var(--i-p)} .pwc b{font-size:var(--l18)}
+  #pw{gap:var(--l11);max-width:var(--l360);margin-top:var(--l3)} #pw:not(:empty){padding-top:var(--l12)} .pwr{gap:var(--l7) var(--l14)} .pwc{gap:var(--l6)} .pwc svg{width:var(--i-p);height:var(--i-p)} .pwc b{font-size:var(--f18)}
   .pbtns{left:var(--l16);bottom:calc(var(--l22) + env(safe-area-inset-bottom,0px));gap:var(--l18)}
   .pbtn{width:var(--l64);height:var(--l64);border-width:2px;border-radius:var(--l16);box-shadow:0 var(--l6) 0 color-mix(in srgb,var(--c) 45%,#000)}
-  .pbtn svg{width:var(--i-b);height:var(--i-b)} .pbtn .n{right:var(--l10);bottom:var(--l8);font-size:var(--l17)} #btn-power>svg{transform:translateY(calc(var(--l3)*-1))}
+  .pbtn svg{width:var(--i-b);height:var(--i-b)} .pbtn .n{right:var(--l10);bottom:var(--l8);font-size:var(--f17)} #btn-power>svg{transform:translateY(calc(var(--l3)*-1))}
   #emb{width:auto;padding:0 var(--l13);gap:var(--l9)} #emb svg{width:var(--i-e);height:var(--i-e)}
   .score{right:var(--l16);top:var(--l14);font-size:var(--l20s)} .score .hi{font-size:.6em;margin-top:var(--l14)}
   #btn-pause{width:var(--l48s);height:var(--l48s);right:calc(var(--l16) + env(safe-area-inset-right,0px));bottom:calc(var(--l22) + env(safe-area-inset-bottom,0px))} #btn-pause svg{width:var(--i-s);height:var(--i-s)}
-  button.pbtn::before,#btn-pause::before{content:"";position:absolute;inset:-9px}
+  button.pbtn::before,#btn-pause::before{content:"";position:absolute;inset:-12px} button.pbtn::before{left:calc(var(--l18)/-2);right:calc(var(--l18)/-2)}
 }
 /* on a phone the game only runs lying down: upright, everything stops and this asks for a turn */
 #turn{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:24px;text-align:center;background:radial-gradient(120% 70% at 50% 40%,#16204a,#070b1c 70%);touch-action:none}
@@ -1000,13 +1013,15 @@ function measureArt(){
   const r=$('artbox').getBoundingClientRect();
   if(r.height>0){ art.u=r.height*.95/135; art.ox=r.left+r.width/2-120*art.u; art.oy=r.bottom-135*art.u; }
 }
-let HUD=1;      /* size of what stands around the flight: 1 on a computer, less on a low screen */
+const TOUCH=matchMedia('(pointer:coarse)');
+let HUD=1;      /* size of what stands around the flight: 1 on a computer, less on a phone lying down */
 /* the lengths the low-screen styles use, each at its new size and on a whole dot of the screen. Icons: [name, size of one of their squares, squares across, smallest scale] */
 function hudSizes(){
-  HUD=clamp(H/560,.6,1); const d=window.devicePixelRatio||1, st=document.documentElement.style, set=(k,v)=>st.setProperty(k,v+'px'), dot=v=>Math.max(1,Math.round(v*d))/d;
+  HUD=TOUCH.matches?clamp(.5+(H-400)/320,.5,1):1; const d=window.devicePixelRatio||1, st=document.documentElement.style, set=(k,v)=>st.setProperty(k,v+'px'), dot=v=>Math.max(1,Math.round(v*d))/d;
   for(const n of [3,4,5,6,7,8,9,10,11,12,13,14,16,17,18,22,26,32,360]) set('--l'+n,dot(n*HUD));
-  set('--l20s',dot(20*Math.max(HUD,.75))); set('--l64',dot(32*HUD)*2); set('--l48s',dot(24*Math.max(HUD,.72))*2);      /* an even number of dots, so the icon in the middle starts on a whole one */
-  for(const [k,q,n,lo] of [['c',4,9,0],['h',3,9,0],['b',2.375,16,0],['p',1.5,16,0],['e',2.5,16,0],['s',2.75,8,.72]]) set('--i-'+k,dot(q*Math.max(HUD,lo))*n);
+  for(const [n,lo] of [[13,9],[17,11],[18,12]]) set('--f'+n,dot(Math.max(lo,n*HUD)));      /* the numbers stop shrinking while they can still be read */
+  set('--l20s',dot(20*Math.max(HUD,.75))); set('--l64',dot(32*HUD)*2); set('--l48s',dot(24*Math.max(HUD,.58))*2);      /* an even number of dots, so the icon in the middle starts on a whole one */
+  for(const [k,q,n,lo] of [['c',4,9,0],['h',3,9,0],['b',2.375,16,0],['p',1.5,16,0],['e',2.5,16,0],['s',2.75,8,.5]]) set('--i-'+k,dot(q*Math.max(HUD,lo))*n);
 }
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,2);
@@ -1015,6 +1030,12 @@ function resize(){
   K0=Math.max(Math.min(W/1000,H/620),H/900,.2); setZoom(ZOOM);
   hudSizes();
   measureArt();
+}
+/* Looked at on every frame: an iPhone may announce a turn before the screen has its new size, or not at all when the game opens from the Home Screen, and everything drawn would stay in the old place.
+   On the lost page the picture follows its box, wherever the text around it puts it */
+function sizeCheck(){
+  if(Math.max(1,cv.clientWidth)!==W||Math.max(1,cv.clientHeight)!==H){ if(scrollX||scrollY) scrollTo(0,0); dispatchEvent(new Event('resize')); }
+  else if(S.phase==='intro') measureArt();
 }
 addEventListener('resize',()=>{ resize(); if(S.paused) render(); });      /* turned while paused: the stopped picture is painted again, or it would go black */
 
@@ -2136,7 +2157,7 @@ function resetRun(){ S.eased=EASE.n>=EASE.after; S.inter=null; S.interV=0; S.int
   S.tiny=0; S.wide=0; S.zu=null; S.ghost=0; S.slow=0; S.slowK=0; S.had={}; S.ninja=0; S.tinyK=1; S.tk=0; S.zone=0; S.zoneFrom=0; S.zoneT=1; S.zoneAge=0; S.driftFrom=0;
   hero.vy=0; hero.heat=0; segSet($('score'),pad(0)); segSet($('hi-n'),pad(S.best)); hud(); }
 /* the start screen: Robotina to one side on wide screens so the menu has room to grow */
-function titleSpot(){ return W/H>1.15?{x:W*.31,y:H*.6,s:1.3*K}:{x:W/2,y:H*.4,s:K}; }
+function titleSpot(){ return W/H>1.15?{x:W*(H<=480&&TOUCH.matches?.285:.31),y:H*.6,s:1.3*K}:{x:W/2,y:H*.4,s:K}; }
 /* touched on the title screen: she shivers, as if it tickled */
 const SHY=.75, SHY_ALL=1.7;      /* how long she shivers, and how long the face lasts */
 const onHero=e=>S.phase==='title'&&!S.morph&&$('panel').hidden&&!e.target.closest('button,a,input')&&Math.hypot(e.clientX-hero.sx,(e.clientY-hero.sy)*.9)<105*hero.ss;
@@ -4646,7 +4667,7 @@ function gpPoll(){
 addEventListener('gamepaddisconnected',()=>{ GP.was=[]; if(GP.fly){ GP.fly=false; held=false; } if(GP.on&&S.phase==='play') setPaused(true); gpMode(false); });      /* it ran out of battery, or came loose: the flight waits */
 for(const n of ['keydown','pointerdown','mousemove']) addEventListener(n,e=>{ if(GP.on&&(n!=='mousemove'||Math.abs(e.movementX)+Math.abs(e.movementY)>3)) gpMode(false); },true);
 function frame(now){
-  requestAnimationFrame(frame); gpPoll(); if(upright){ last=now; return; }
+  requestAnimationFrame(frame); sizeCheck(); gpPoll(); if(upright){ last=now; return; }
   const dt=Math.min(.034,Math.max(0,(now-last)/1000)); if(S.phase!=='intro') fxPace(now-last); last=now;
   const ps=canPause()||!!S.paused; if(ps!==pauseShown){ pauseShown=ps; $('btn-pause').hidden=!ps; }
   if(S.paused) return;
@@ -4692,7 +4713,9 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{ if(S.paused&&pauseBtn()) return; if(e.code==='Space'||e.code==='ArrowUp'){ held=false; if(S.phase!=='intro') e.preventDefault(); } });
 cv.addEventListener('pointerdown',e=>{ held=true; e.preventDefault(); });
-addEventListener('pointerup',()=>{ held=false; });
+addEventListener('pointerup',()=>{ held=false; }); addEventListener('pointercancel',()=>{ held=false; });
+/* holding a finger down is how she flies: an iPhone would take it for a text selection and bring up its magnifier. Buttons and the pages that scroll keep their own touch */
+document.addEventListener('touchstart',e=>{ if(e.cancelable&&!(e.target.closest&&e.target.closest('button,a,input,#panel'))) e.preventDefault(); },{passive:false});
 addEventListener('pointercancel',()=>{ held=false; });
 addEventListener('blur',()=>{ held=false; });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ held=false; jetSound(0); setPaused(true); } try{ if(AU.ctx){ if(document.hidden) AU.ctx.suspend(); else if(!S.paused||MUS.n) AU.ctx.resume(); } }catch(e){} });   /* leaving the tab pauses the flight */
