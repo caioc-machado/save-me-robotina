@@ -2806,7 +2806,7 @@ function hud(){ embHud();
 /* after 5 early losses in a row (the same count as the slower flight, see EASE) the astronauts help: every flight starts with one extra heart until she gets past the first levels. The result screen says so */
 const CREW=5, crewHelps=()=>EASE.n>=CREW;
 function crewHeart(){ if(crewHelps()){ S.lives=1; hud(); } }
-const ASTRO_EVERY=5;      /* levels from one astronaut to the next */
+const ASTRO_EVERY=5, astroGap=lv=>lv>=60?3:lv>=30?4:ASTRO_EVERY;      /* levels from one astronaut to the next: levels take longer and longer, so from level 30 there is one every 4, and from 60 one every 3 */
 /* The level is shown with two digits: after 99 comes 00 again, and every hundred leaves a medal next to the astronauts. S.level itself goes on counting, so the points, the astronauts and the difficulty carry on from where they were */
 const medals=()=>Math.floor((S.level||0)/100), lvShown=()=>String((S.level||0)%100).padStart(2,'0'), medalTag=n=>n>0?'<i class="medals" role="img" aria-label="'+n+(n>1?' medals':' medal')+'">'+PIX(PXI.medal)+(n>1?n:'')+'</i>':'';
 function winMedal(){
@@ -2824,7 +2824,7 @@ function levelUp(){
   if(S.hull) S.zoneHold=(S.zoneHold||0)+1;      /* inside the giant ship or the whale the zone stands still: the levels gained there do not count for it, so she comes out where she went in and still flies through it */
   { const z=zoneOf(S.level-(S.zoneHold||0)); if(z!==S.zone&&!S.inter&&!S.interDue){ S.zoneFrom=S.zone; S.driftFrom=S.zoneAge; S.zone=z; S.zoneT=0; S.zoneAge=0; if(!z) S.interDue=true; else if(hullDraw()) S.hullDue=true; else if(whaleDraw()) S.hullDue=S.hullWhale=true; else if(bonusDraw()) S.bonusDue=true; } }      /* every 2 levels the scenery moves on (the first zone takes 3) */
   hud(); tone(990,.2,'triangle',.12,500); if(S.level%100===0) winMedal();
-  if(S.level>=S.astroLv){ S.astroDue=true; S.astroAt=S.score; S.astroLv=S.level+ASTRO_EVERY; return; }      // every 5th level: someone to save (a beacon brings the next one a level closer)
+  if(S.level>=S.astroLv){ S.astroDue=true; S.astroAt=S.score; S.astroLv=S.level+astroGap(S.level); return; }      // someone to save (a beacon brings the next one a level closer)
   if(!free){ S.pend=(S.pend||0)+1; hud(); }      /* no words in the middle of the screen: the level number jumps and the Power up button shows */
 }
 /* out on the other side of a giant ship or of the whale: these are not zones, so coming through alive pays by itself, one power to choose, the same as a level. The button hops so the gift is noticed */
