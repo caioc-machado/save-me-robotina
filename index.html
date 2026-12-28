@@ -1093,6 +1093,8 @@ const camWaits=()=>S.wide>0&&S.zu==null&&ZOOM>ZOUT+.004;
    zoneHeld: the change of scenery stands still while the camera moves, and does not even begin just before it does */
 const camWide=()=>S.wide>0&&S.wide<9||S.zu!=null||Math.abs(ZOOM-(S.wide>0?ZOUT:1))>.004;
 const camMoves=()=>S.zu!=null||S.wide<=0&&Math.abs(ZOOM-1)>.004||!!S.inter&&(S.inter.k<1||S.inter.out)||!!(S.hull&&S.hull.whale&&S.hull.d&&!S.hull.sw);
+/* the scenery is still changing, or about to: a ship, the whale or a bonus waits until the new place is all there. When they came in the middle of it the change ended behind them, and she went in at one place and came out at another */
+const zoneTurns=()=>S.zoneT<1;
 const zoneHeld=()=>S.interDue||camMoves()||S.zoneT===0&&camWide();
 /* fewer things on the way while the camera comes back: it starts early enough for the last crowd to be gone by then */
 function zoomCalm(){ return S.zu!=null&&S.zd===1||S.wide>0&&S.wide<clamp(WW/Math.max(1,S.speed),1.5,5)?.42:1; }
@@ -1969,7 +1971,7 @@ function zoneAir(c,t){
     const [kind,col]=z.fx, im=tinted('dot',col), T=reduce?0:t, u=.7+.35*K, n=FX.v>1?MOTES.length:MOTES.length>>1; c.save(); c.globalCompositeOperation='lighter';
     const X=q=>{ const sp=W*1.15; let x=(q.x*sp-FX.d*K*.12*q.z)%sp; if(x<0) x+=sp; return x-W*.07+ox*q.z; }, dot=(x,y,r,k)=>{ c.globalAlpha=Math.min(1,k*a); c.drawImage(im,x-r,y-r,r*2,r*2); };
     if(kind==='storm'){      /* lightning far inside the clouds: a soft light that swells and fades, never the whole screen */
-      for(let i=0;i<3;i++){ const per=5.3+i*2.1, n0=Math.floor((T+i*1.7)/per), v=(T+i*1.7)-n0*per, h=x=>{ const s=Math.sin((n0*7+i*31+x)*12.9898)*43758.5453; return s-Math.floor(s); }; if(v>1.1||reduce) continue; const k=Math.exp(-v*4)*(.72+.28*Math.sin(v*26)), x=W*(.1+.85*h(1))+ox, y=H*(.06+.5*h(2)), R=Math.max(W,H)*(.14+.1*h(3));
+      for(let i=0;i<3;i++){ const per=5.3+i*2.1, n0=Math.floor((T+i*1.7)/per), v=(T+i*1.7)-n0*per, h=x=>{ const s=Math.sin((n0*7+i*31+x)*12.9898)*43758.5453; return s-Math.floor(s); }; if(v>2.4||reduce) continue; const k=.62*smooth(0,.6,v)*(1-smooth(.7,2.4,v))*(.9+.1*Math.sin(v*9)), x=W*(.1+.85*h(1))+ox, y=H*(.06+.5*h(2)), R=Math.max(W,H)*(.14+.1*h(3));
         c.globalAlpha=.34*k*a; c.drawImage(im,x-R*1.5,y-R*.75,R*3,R*1.5); c.globalAlpha=.42*k*a; c.drawImage(im,x-R*.5,y-R*.3,R,R*.6); } }
     else if(kind==='cluster'){ for(const q of MOTES){ const g=(q.y+q.k-1), x=W*.62+ox+Math.cos(q.p)*q.x*q.x*H*.55, y=H*.38+Math.sin(q.p)*q.x*q.x*H*.4+g*8, r=(3+9*q.k)*u, tw=.55+.45*Math.sin(T*1.6+q.p*5); dot(x,y,r,.55*tw); if(q.k>.6){ c.globalAlpha=.4*tw*a; c.drawImage(im,x-r*2.6,y-.8,r*5.2,1.6); c.drawImage(im,x-.8,y-r*2.6,1.6,r*5.2); } } }
     else for(let i=0;i<n;i++){ const q=MOTES[i]; a=i<MOTES.length>>1?m[1]:m[1]*lightB();
@@ -3592,7 +3594,7 @@ function bonusDraw(){ if(S.hull||S.hullDue||S.bonus||S.bonusDue||S.super||S.supe
 function bonusK(){ const b=S.super||S.bonus; return b?smooth(0,1,b.k):0; }
 function bonusRun(dt){      // true: nothing else may appear
   let b=S.bonus; if(!TEX.dot) TEX.dot=GLOW.white;
-  if(!b){ if(!S.bonusDue||camWide()||S.hull||S.astro||S.astroDue||S.back!=null) return false;
+  if(!b){ if(!S.bonusDue||zoneTurns()||camWide()||S.hull||S.astro||S.astroDue||S.back!=null) return false;
     if(S.obstacles.some(o=>o.x>-120)) return true;      /* first the last obstacles go by */
     S.bonusDue=false; S.bonuses=(S.bonuses||0)+1; b=S.bonus={k:0,t:0,got:[...BONUS.word].map(()=>0),coins:[],next:0,gap:.5,n:0,y:hero.y,out:false,won:0}; [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>tone(f,.22,'triangle',.1),i*85)); voice('yay',.25); }
   b.t+=dt; b.k=clamp(b.k+(b.out?-dt:dt)/BONUS.fade,0,1);
@@ -3879,7 +3881,7 @@ function superNear(c){ const b=S.super, f=b&&b.fx; if(!f) return; const k=superK
 function sfxMinis(c,f,fall){ for(const o of f.mini){ if(!!o.fall!==fall) continue; const im=sfxMini(o.k); if(!im) continue; const a=Math.min(1,o.l/o.m*2.2), z=o.z*(1.2-.35*(1-o.l/o.m)); c.save(); c.globalAlpha=a; c.translate(o.x,o.y); c.rotate(o.r); c.drawImage(im,-z*.78,-z*.78,z*1.56,z*1.56); c.restore(); } }
 function superRun(dt){      // true: nothing else may appear
   let b=S.super;
-  if(!b){ if(!S.superDue||camWide()||S.hull||S.bonus||S.inter||S.astro||S.back!=null) return false;
+  if(!b){ if(!S.superDue||zoneTurns()||camWide()||S.hull||S.bonus||S.inter||S.astro||S.back!=null) return false;
     if(S.obstacles.some(o=>o.x>-120)) return true;      /* first the last obstacles go by */
     S.superDue=false; const bag=SUPER.bag.slice(); for(let i=bag.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [bag[i],bag[j]]=[bag[j],bag[i]]; }
     b=S.super={k:0,t:0,rain:[],hoops:[],bag,gap:.9,sp:1.6,hoop:.2,ph:0,n:0,out:false}; [262,392,523,659,784,1047,1319,1568].forEach((f,i)=>setTimeout(()=>{ tone(f,.26,'triangle',.11); tone(f*1.5,.2,'square',.02); },i*75)); burst(1.1,'bandpass',260,2600,.3); voice('yay',.3); }
@@ -4284,7 +4286,7 @@ function drawGulp(c){ const g=S.gulp; if(!g) return;
 /* true while the ship decides what comes next, false when the open space does */
 function hullRun(dt){
   let h=S.hull;
-  if(!h){ if(!S.hullDue||S.bye||camWide()||S.astro||S.astroDue||S.back!=null||S.obstacles.some(o=>o.type==='hole')) return false; if(S.hullWhale&&S.obstacles.some(o=>o.x>-120)) return true; hullStart(); return true; }      /* the whale waits for a clear sky */
+  if(!h){ if(!S.hullDue||S.bye||zoneTurns()||camWide()||S.astro||S.astroDue||S.back!=null||S.obstacles.some(o=>o.type==='hole')) return false; if(S.hullWhale&&S.obstacles.some(o=>o.x>-120)) return true; hullStart(); return true; }      /* the whale waits for a clear sky */
   if(h.whale) return whaleRun(h,dt);
   for(let i=S.obstacles.length-1;i>=0;i--){ const o=S.obstacles[i]; if(!HULL_OB.includes(o.type)&&o.x>h.x0-150&&o.x<h.x1){ if(o.x<WW+40) boom(o); else S.obstacles.splice(i,1); } }      /* whatever was slower than the ship is swept away by its nose */
   if(h.dark) darkTick(h,dt);
