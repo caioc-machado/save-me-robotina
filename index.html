@@ -847,6 +847,8 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
 .crew{display:flex;align-items:center;justify-content:center;gap:10px;margin:clamp(12px,2.6vh,24px) 0 0;font:600 clamp(14px,1.5vw,18px)/1.2 var(--font-game);color:#ffd27a} .crew[hidden]{display:none}
 .crew svg{width:24px;height:24px;flex:none;color:#7fe0ff} .crew svg.h{color:#ff7a8a}
 #over .foot{font:500 14px/1.5 var(--font-game);letter-spacing:.04em;color:#93a7c8;margin:18px 0 0}
+@media (pointer:coarse){#over .foot{display:none}}      /* no Space bar on a touch screen */
+@media (min-aspect-ratio:1/1) and (max-height:480px) and (pointer:coarse){#over .row{margin-top:36px}}      /* a phone: the buttons stand well clear of the numbers */
 
 /* short screens (a phone on its side): drop the chip and tighten, so every button fits */
 @media (max-height:480px){
