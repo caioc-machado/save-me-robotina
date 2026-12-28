@@ -231,9 +231,10 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
   font-size:clamp(20px,2.6vw,34px);letter-spacing:.06em;font-variant-numeric:tabular-nums;
   text-shadow:0 2px 10px rgba(0,0,0,.7)}
 .score .hi{display:block;font:700 .5em/1 var(--font-game);letter-spacing:.16em;color:#9fc7e6;margin-top:14px}      /* as far under the score as the hearts are under the level */
-/* the zone she has just come into: its name under the best score, for a moment */
-.score .zin{position:absolute;right:0;top:100%;margin-top:.95em;white-space:nowrap;font:700 max(13px,.6em)/1 var(--font-game);letter-spacing:.1em;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.9),0 2px 12px rgba(0,0,0,.8)}
-.score .zin[hidden]{display:none}
+/* the zone she has just come into: its name in the bottom right corner, for a moment; beside the pause button where there is one */
+#zone-in{position:absolute;right:20px;bottom:24px;white-space:nowrap;font:700 clamp(13px,1.56vw,20px)/1 var(--font-game);letter-spacing:.1em;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.9),0 2px 12px rgba(0,0,0,.8)}
+#zone-in[hidden]{display:none}
+@media not ((hover:hover) and (pointer:fine)){#zone-in{right:78px;bottom:calc(46px + env(safe-area-inset-bottom,0px));margin-bottom:-.5em}}
 /* astronauts saved so far, under the score: a small helmet and the count in the same lit digits */
 /* digital digits: seven segments drawn here, so they need no font from the network */
 .seg{display:inline-flex;gap:.16em;vertical-align:-.12em;transform:skewX(-7deg);filter:drop-shadow(0 0 .28em rgba(120,220,255,.55))}
@@ -733,6 +734,7 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
   .pbtn svg{width:var(--i-b);height:var(--i-b)} .pbtn .n{right:var(--l10);bottom:var(--l8);font-size:var(--f17)} #btn-power>svg{transform:translateY(calc(var(--l3)*-1))}
   #emb{width:auto;padding:0 var(--l13);gap:var(--l9)} #emb svg{width:var(--i-e);height:var(--i-e)}
   .score{right:var(--l16);top:var(--l14);font-size:var(--l20s)} .score .hi{font-size:.6em;margin-top:var(--l14)}
+  #zone-in{right:calc(var(--l16) + var(--l48s) + 12px);bottom:calc(var(--l22) + var(--l48s)/2 + env(safe-area-inset-bottom,0px));font-size:13px}
   #btn-pause{width:var(--l48s);height:var(--l48s);right:calc(var(--l16) + env(safe-area-inset-right,0px));bottom:calc(var(--l22) + env(safe-area-inset-bottom,0px))} #btn-pause svg{width:var(--i-s);height:var(--i-s)}
   button.pbtn::before,#btn-pause::before{content:"";position:absolute;inset:-12px} button.pbtn::before{left:calc(var(--l18)/-2);right:calc(var(--l18)/-2)}
 }
@@ -859,7 +861,8 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
 </section>
 
 <div id="hud" hidden>
-  <div class="score"><span class="seg" id="score" role="img"></span><span class="hi" id="hi">BEST<span class="seg" id="hi-n" role="img"></span></span><span class="zin" id="zone-in" hidden></span></div>
+  <div class="score"><span class="seg" id="score" role="img"></span><span class="hi" id="hi">BEST<span class="seg" id="hi-n" role="img"></span></span></div>
+  <div id="zone-in" hidden></div>
   <div id="warn">Too low. Fire the jetpack!</div>
   <div class="stats">
     <div class="lv"><b class="seg" id="lv" role="img"></b><i id="lvbar"></i></div>
@@ -1783,7 +1786,7 @@ function zoneMix(){
   return a===b||e>=1?[[b,1,0,d]]:[[a,1-e,0,(S.driftFrom||0)+d],[b,e,0,d]];
 }
 /* the way into a new zone. As the new scenery starts to show, a soft wave of its colour runs along the top and the bottom edge, from right to left, as if she flew through a gate; the middle, where she has to look, stays clear.
-   Its name comes in under the score for a moment. Both run on flight time only, so a stop does not eat them, and wait outside the giant ship, the whale and the bonus zones. S.zin: seconds since the start, null when nothing is showing */
+   Its name comes in at the bottom right for a moment. Both run on flight time only, so a stop does not eat them, and wait outside the giant ship, the whale and the bonus zones. S.zin: seconds since the start, null when nothing is showing */
 const ZIN={wait:1.1,wave:3,name:4.2}, ZWAVE={col:'',cv:null};
 function zoneWave(col){ if(ZWAVE.col===col) return ZWAVE.cv; const cv=ZWAVE.cv||(ZWAVE.cv=mk(192,96)), x=cv.getContext('2d'); ZWAVE.col=col; x.globalCompositeOperation='source-over'; x.clearRect(0,0,192,96);
   let g=x.createLinearGradient(0,0,192,0); for(let i=0;i<=12;i++) g.addColorStop(i/12,'rgba('+col+','+Math.pow(Math.sin(i/12*Math.PI),2).toFixed(3)+')'); x.fillStyle=g; x.fillRect(0,0,192,96);
