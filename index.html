@@ -1032,6 +1032,11 @@ function zoomRun(dt,play,still){
   if(zt===1&&play){ if(S.zu==null){ S.zu=0; S.z0=ZOOM; } S.zu=Math.min(1,S.zu+dt/ZBACK); const u=S.zu; zoomAbout(u>=1?1:S.z0+(1-S.z0)*u*u*u*(u*(6*u-15)+10)); return; }
   S.zu=null; zoomAbout(Math.abs(ZOOM-zt)<.002?zt:ZOOM+(zt-ZOOM)*Math.min(1,dt*3));
 }
+/* one thing at a time: while the camera moves nothing else changes. camWide: the wide view is opening, closing, or about to close (9 s, the time a change of scenery takes); a giant ship, the whale or a bonus waits for that.
+   zoneHeld: the change of scenery stands still while the camera moves, and does not even begin just before it does */
+const camWide=()=>S.wide>0&&S.wide<9||S.zu!=null||Math.abs(ZOOM-(S.wide>0?ZOUT:1))>.004;
+const camMoves=()=>S.zu!=null||Math.abs(ZOOM-(S.wide>0?ZOUT:1))>.004||!!S.inter&&(S.inter.k<1||S.inter.out)||!!(S.hull&&S.hull.whale&&S.hull.d&&!S.hull.sw);
+const zoneHeld=()=>S.interDue||camMoves()||S.zoneT===0&&camWide();
 /* fewer things on the way while the camera comes back: it starts early enough for the last crowd to be gone by then */
 function zoomCalm(){ return S.zu!=null||S.wide>0&&S.wide<clamp(WW/Math.max(1,S.speed),1.5,5)?.42:1; }
 function zoomAbout(z){
@@ -1802,7 +1807,7 @@ function zoneWave(col){ if(ZWAVE.col===col) return ZWAVE.cv; const cv=ZWAVE.cv||
   x.globalCompositeOperation='destination-in'; g=x.createLinearGradient(0,0,0,96); for(const [p,a] of [[0,1],[.08,.62],[.18,.27],[.3,.07],[.4,0],[.6,0],[.7,.07],[.82,.27],[.92,.62],[1,1]]) g.addColorStop(p,'rgba(0,0,0,'+a+')'); x.fillStyle=g; x.fillRect(0,0,192,96); return cv; }
 function zoneCue(dt){
   if(S.inter||S.interDue||S.super||S.bonus||S.gulp||(S.hull&&S.hull.in&&!S.hull.out)){ if(S.zin!=null) zoneHush(); return; }
-  if(S.zoneSeen!==S.zone){ S.zoneSeen=S.zone; S.zin=0; const e=$('zone-in'); e.textContent=ZONES[S.zone].name; e.style.color='rgb('+ZONES[S.zone].air.split(',').map(v=>Math.round(+v+(255-v)*.35)).join()+')'; }
+  if(S.zoneSeen!==S.zone){ if(S.zoneT<1&&zoneHeld()) return; S.zoneSeen=S.zone; S.zin=0; const e=$('zone-in'); e.textContent=ZONES[S.zone].name; e.style.color='rgb('+ZONES[S.zone].air.split(',').map(v=>Math.round(+v+(255-v)*.35)).join()+')'; }
   if(S.zin==null) return; S.zin+=dt; const u=S.zin-ZIN.wait, e=$('zone-in'), k=smooth(0,.45,u)*(1-smooth(ZIN.name-.7,ZIN.name,u));
   if(u>=ZIN.name){ zoneHush(); return; } e.hidden=u<=0; e.style.opacity=k.toFixed(3); e.style.transform=reduce?'':'translateX('+((1-smooth(0,.45,u))*1.6).toFixed(3)+'em)'; }
 function zoneHush(){ S.zin=null; $('zone-in').hidden=true; }
@@ -3073,7 +3078,17 @@ function hurt(cause,o,lim){
   if(S.lives>0) S.lives--;
   else { S.core--; if(S.core<1){ hud(); const f=endingOf(o); die(cause,f); if(f==='panic'){ boom(o); startSplat(); } else if(f==='fry') startFry(); else if(f==='fling') startFling(o); else if(f==='suck') startSuck(o); else if(f) startEnd(f,o); return; } }
   S.inv=HIT_SAFE; S.shake=reduce?0:9; S.flash=.2; hud(); { const L=$('lives'); L.classList.remove('hit'); void L.offsetWidth; L.classList.add('hit'); } voice('ouch'); rbPlay('dano'); burst(.3,'lowpass',1200,120,.5);
-  if(o) boom(o); else { hero.y=lim-6; hero.vy=-430; }
+  if(o&&FIXED.includes(o.type)) bump(o); else if(o) boom(o); else { hero.y=lim-6; hero.vy=-430; }
+}
+/* the big fixtures of the ship and of the whale do not vanish when she runs into them: they shudder, very lightly, and stay where they are, and she goes straight on, blinking, past them.
+   Her path does not change by a hair, and a fixture that has hit her once cannot do it again (o.met), so it costs exactly what it did when it blew up */
+const FIXED=['pillar','gate','press','steam'];
+function bump(o){
+  o.met=true; o.jolt=reduce?0:.3; S.shake=reduce?0:3; const soft=S.hull&&S.hull.whale; let bx=(o.x+hero.x)/2, by=hero.y, bd=1e9, bi=0;
+  obRects(o).forEach((q,i)=>{ const x=clamp(hero.x,q[0],q[2]), y=clamp(hero.y,q[1],q[3]), d=Math.hypot(x-hero.x,y-hero.y); if(d<bd){ bd=d; bx=x; by=y; bi=i; } });
+  if(!soft&&o.type!=='steam'&&!(o.type==='press'&&bi)){ const q=o.type==='gate'?(bi?1:-1):o.s, end=Math.abs(hero.y-by)>Math.abs(hero.x-bx); o.dent={q,end,side:hero.x>o.x+o.w/2?1:-1,x:clamp(bx-o.x,-o.w*.3,o.w*.3),y:by-dentTip(o,q)}; }      /* the ship is metal: it keeps a dent */
+  for(let i=0;i<14;i++){ const a=rand(0,6.283), v=rand(70,320); addPart(bx,by,Math.cos(a)*v-S.speed*.5,Math.sin(a)*v,rand(.2,.5),6,1,soft?(i%2?GLOW.cyan:GLOW.white):(i%3?GLOW.orange:GLOW.white),.95,true); }
+  tone(soft?170:110,.24,soft?'sine':'triangle',.16,soft?-70:-45);
 }
 /* ---- the endings of everything that had none of its own. Each lasts END_T seconds; t is counted from the hit ----
    ride: a rock carries her off, flat against it, going round. shock: a satellite or a drone gives her a shock, she hangs there sooty and drops, smoking.
@@ -3492,7 +3507,7 @@ function bonusDraw(){ if(S.hull||S.hullDue||S.bonus||S.bonusDue||S.super||S.supe
 function bonusK(){ const b=S.super||S.bonus; return b?smooth(0,1,b.k):0; }
 function bonusRun(dt){      // true: nothing else may appear
   let b=S.bonus; if(!TEX.dot) TEX.dot=GLOW.white;
-  if(!b){ if(!S.bonusDue||S.hull||S.astro||S.astroDue||S.back!=null) return false;
+  if(!b){ if(!S.bonusDue||camWide()||S.hull||S.astro||S.astroDue||S.back!=null) return false;
     if(S.obstacles.some(o=>o.x>-120)) return true;      /* first the last obstacles go by */
     S.bonusDue=false; S.bonuses=(S.bonuses||0)+1; b=S.bonus={k:0,t:0,got:[...BONUS.word].map(()=>0),coins:[],next:0,gap:.5,n:0,y:hero.y,out:false,won:0}; [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>tone(f,.22,'triangle',.1),i*85)); voice('yay',.25); }
   b.t+=dt; b.k=clamp(b.k+(b.out?-dt:dt)/BONUS.fade,0,1);
@@ -3780,7 +3795,7 @@ function superNear(c){ const b=S.super, f=b&&b.fx; if(!f) return; const k=superK
 function sfxMinis(c,f,fall){ for(const o of f.mini){ if(!!o.fall!==fall) continue; const im=sfxMini(o.k); if(!im) continue; const a=Math.min(1,o.l/o.m*2.2), z=o.z*(1.2-.35*(1-o.l/o.m)); c.save(); c.globalAlpha=a; c.translate(o.x,o.y); c.rotate(o.r); c.drawImage(im,-z*.78,-z*.78,z*1.56,z*1.56); c.restore(); } }
 function superRun(dt){      // true: nothing else may appear
   let b=S.super;
-  if(!b){ if(!S.superDue||S.hull||S.bonus||S.inter||S.astro||S.back!=null) return false;
+  if(!b){ if(!S.superDue||camWide()||S.hull||S.bonus||S.inter||S.astro||S.back!=null) return false;
     if(S.obstacles.some(o=>o.x>-120)) return true;      /* first the last obstacles go by */
     S.superDue=false; const bag=SUPER.bag.slice(); for(let i=bag.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [bag[i],bag[j]]=[bag[j],bag[i]]; }
     b=S.super={k:0,t:0,rain:[],hoops:[],bag,gap:.9,sp:1.6,hoop:.2,ph:0,n:0,out:false}; [262,392,523,659,784,1047,1319,1568].forEach((f,i)=>setTimeout(()=>{ tone(f,.26,'triangle',.11); tone(f*1.5,.2,'square',.02); },i*75)); burst(1.1,'bandpass',260,2600,.3); voice('yay',.3); }
@@ -4023,12 +4038,12 @@ function toInter(){ if(S.phase==='title'||S.phase==='over'){ press(); if(S.phase
   S.hullDue=S.hullWhale=S.hullDark=false; S.bonusDue=false; S.astro=null; S.astroDue=false; S.astroAt=S.score; S.obstacles.length=0; S.inv=Math.max(S.inv,1.2); if(S.zone){ S.zoneFrom=S.zone; S.driftFrom=S.zoneAge; S.zone=0; S.zoneT=0; S.zoneAge=0; } S.interDue=true; hud(); }
 function interRun(dt){      // true: nothing else may appear
   let b=S.inter;
-  if(!b){ if(!S.interDue||S.hull||S.super||S.bonus||S.astro||S.back!=null) return false;
+  if(!b){ if(!S.interDue||camWide()||S.hull||S.super||S.bonus||S.astro||S.back!=null) return false;
     if(S.obstacles.some(o=>o.x>-120)||S.emb&&S.emb.it) return true;      /* first the last obstacles go by */
     S.interDue=false; b=S.inter={k:0,t:0,items:[],n:0,all:0,out:false}; let x=WW/INTER.zoom+90, i=0;
     for(const w of INTER.waves){ const L=Math.max(...w.map(q=>q[2])); for(const [lane,k,n] of w) for(let j=0;j<n;j++) b.items.push({k,v:k?0:i%3,dx:x+(j+(L-n)/2)*INTER.step,lane,ph:j*.55}); x+=L*INTER.step+INTER.gap; i++; }
     b.all=b.items.length; [392,523,659,784,1047].forEach((f,q)=>setTimeout(()=>tone(f,.24,'triangle',.1),q*90)); burst(.9,'bandpass',240,1700,.22); voice('yay',.3); }
-  b.t+=dt; b.k=clamp(b.k+(b.out?-dt:dt)/INTER.fade,0,1); if(S.zoneT<1) S.zoneT=Math.min(1,S.zoneT+dt*.3);      /* the first zone settles in sooner than usual */
+  b.t+=dt; b.k=clamp(b.k+(b.out?-dt:dt)/INTER.fade,0,1); if(S.zoneT<1&&!camMoves()) S.zoneT=Math.min(1,S.zoneT+dt*.3);      /* the first zone settles in sooner than usual, once the camera is still */
   if(b.out&&b.k<=0){ S.inter=null; S.nextGap=Math.max(S.nextGap,560); S.inv=Math.max(S.inv,1); return false; }
   const lim=flyLimits(), mid=(lim[0]+lim[1])/2, pull=96+16*S.pw.magnet;
   for(let i=b.items.length-1;i>=0;i--){ const o=b.items[i]; o.dx-=S.speed*dt; if(o.y===undefined||!o.near) o.y=mid+o.lane*INTER.lane; o.x=hero.x+o.dx; const dy=hero.y-o.y, d=Math.hypot(o.dx,dy)||1;
@@ -4172,7 +4187,7 @@ function drawGulp(c){ const g=S.gulp; if(!g) return;
 /* true while the ship decides what comes next, false when the open space does */
 function hullRun(dt){
   let h=S.hull;
-  if(!h){ if(!S.hullDue||S.astro||S.astroDue||S.back!=null||S.obstacles.some(o=>o.type==='hole')) return false; if(S.hullWhale&&S.obstacles.some(o=>o.x>-120)) return true; hullStart(); return true; }      /* the whale waits for a clear sky */
+  if(!h){ if(!S.hullDue||camWide()||S.astro||S.astroDue||S.back!=null||S.obstacles.some(o=>o.type==='hole')) return false; if(S.hullWhale&&S.obstacles.some(o=>o.x>-120)) return true; hullStart(); return true; }      /* the whale waits for a clear sky */
   if(h.whale) return whaleRun(h,dt);
   for(let i=S.obstacles.length-1;i>=0;i--){ const o=S.obstacles[i]; if(!HULL_OB.includes(o.type)&&o.x>h.x0-150&&o.x<h.x1){ if(o.x<WW+40) boom(o); else S.obstacles.splice(i,1); } }      /* whatever was slower than the ship is swept away by its nose */
   if(h.dark) darkTick(h,dt);
@@ -4211,7 +4226,7 @@ function hullReach(o){
 const pressWarn=o=>{ const u=o.t%PRESS.per, w=PRESS.per-PRESS.warn-PRESS.slam-PRESS.hold-PRESS.back; return u>w&&u<w+PRESS.warn; };
 const gateMid=o=>S.hull.cy+clamp(o.c+(o.sw?Math.sin(o.t*1.5+o.ph)*o.sw:0),-o.m,o.m)*S.hull.hh;
 function hullTick(o,dt,P){
-  if(!S.hull){ o.dead=true; return; } o.t+=dt; const near=P==='play'&&o.x<WW+30&&o.x>-40;
+  if(!S.hull){ o.dead=true; return; } o.t+=dt; if(o.jolt>0) o.jolt-=dt; const near=P==='play'&&o.x<WW+30&&o.x>-40;
   switch(o.type){
     case 'gate': if(o.g0&&S.hull.br!=null) o.g=o.g0+30*Math.sin(S.hull.br*1.5); o.y=gateMid(o); break;
     case 'press': { const was=o.k, r=hullReach(o); o.k=r; o.y=hullEdge(o.s)-o.s*(r-30); if(was!=null&&was<o.max-1&&r>=o.max-1&&near){ burst(.16,'lowpass',500,60,.32); tone(70,.16,'triangle',.14,-25); S.shake=Math.max(S.shake,reduce?0:2.5);
@@ -4321,8 +4336,23 @@ function machineArt(c,o,t,e,s){
   if(o.type==='drone'){ const w=114, h=w*im.height/im.width; c.translate(o.x,o.y+Math.sin(t*5)*2); c.rotate(Math.cos(o.t*o.sp+o.ph)*.12); c.drawImage(im,-w*.484,-h*.634,w,h); return true; }
   return false;
 }
+/* a light dent where she ran into a machine of the ship: the painting itself is pushed in there, strip by strip, and shaded. The dent is kept from the tip of the piece, so it goes along when the piece moves */
+const DENT={r:34,deep:11}, dentTip=(o,q)=>o.type==='gate'?gateMid(o)+q*o.g/2:hullEdge(q)-q*hullReach(o);
+let DENT_CV=null;
+function dentMachine(c,o,t){
+  const d=o.dent, tip=dentTip(o,d.q), R=DENT.r, k=c.getTransform().a, x0=d.end?o.x+d.x-R:o.x-o.w/2-20, y0=d.end?(d.q>0?tip-16:tip-52):tip+d.y-R, w=d.end?R*2:o.w+40, h=d.end?68:R*2, W1=Math.ceil(w*k), H1=Math.ceil(h*k);
+  if(!DENT_CV) DENT_CV=[0,1].map(()=>document.createElement('canvas')); const [A,B]=DENT_CV.map(v=>{ if(v.width!==W1||v.height!==H1){ v.width=W1; v.height=H1; } const x=v.getContext('2d'); x.setTransform(1,0,0,1,0,0); x.globalAlpha=1; x.globalCompositeOperation='source-over'; x.clearRect(0,0,W1,H1); return x; });
+  o.dent=null; A.save(); A.setTransform(k,0,0,k,-x0*k,-y0*k); drawMachine(A,o,t); A.restore();
+  c.save(); c.beginPath(); c.rect(o.x-400,-400,800,WH+800); c.rect(x0+.5,y0+.5,w-1,h-1); c.clip('evenodd'); drawMachine(c,o,t); c.restore(); o.dent=d;
+  const L=d.end?W1:H1, D=d.end?H1:W1, half=Math.round(D/2), first=d.end?d.q>0:d.side<0;      /* first: pushed in from the top or from the left */
+  for(let i=0;i<L;i+=2){ const u=(i+1)/L*2-1, n=Math.min(2,L-i), p=DENT.deep*k*Math.pow(Math.max(0,1-u*u),2), a=first?p:half, b=first?half-p:D-half-p, sa=first?0:half, sb=first?half:D-half, ra=first?half:0, rb=first?D-half:half;
+    if(d.end){ B.drawImage(DENT_CV[0],i,sa,n,sb,i,a,n,b); B.drawImage(DENT_CV[0],i,ra,n,rb,i,ra,n,rb); } else { B.drawImage(DENT_CV[0],sa,i,sb,n,a,i,b,n); B.drawImage(DENT_CV[0],ra,i,rb,n,ra,i,rb,n); } }
+  const gx=d.end?R:d.side<0?20:w-20, gy=d.end?(d.q>0?16:52):R; B.setTransform(k,0,0,k,0,0); B.globalCompositeOperation='source-atop'; const g=B.createRadialGradient(gx,gy,4,gx,gy,R*.95); g.addColorStop(0,'rgba(8,12,34,.62)'); g.addColorStop(.55,'rgba(8,12,34,.34)'); g.addColorStop(1,'rgba(8,12,34,0)'); B.fillStyle=g; B.fillRect(0,0,w,h);
+  c.drawImage(DENT_CV[1],x0,y0,W1/k,H1/k);
+}
 function drawMachine(c,o,t){
-  if(!S.hull) return; const e=hullEdge(o.s), s=o.s; c.save(); c.lineJoin='round'; c.strokeStyle=HINK;
+  if(o.dent&&S.hull&&!S.hull.whale){ dentMachine(c,o,t); return; }
+  if(!S.hull) return; const e=hullEdge(o.s), s=o.s; c.save(); c.lineJoin='round'; c.strokeStyle=HINK; if(o.jolt>0) c.translate(Math.sin(o.jolt*75)*o.jolt*7,0);      /* shuddering from the bump */
   if(S.hull.whale){ if(BGP.whale) whaleArt(c,o,t,e,s); c.restore(); return; }
   if(BGP['ship-'+MART[o.type]]&&machineArt(c,o,t,e,s)){ c.restore(); return; }
   const steel=(w,a,b,d)=>{ const g=c.createLinearGradient(-w/2,0,w/2,0); g.addColorStop(0,a); g.addColorStop(.32,b); g.addColorStop(1,d); return g; };
@@ -4539,7 +4569,7 @@ function spawn(){
 function collided(){
   const cs=Math.cos(hero.rot), sn=Math.sin(hero.rot), sz=S.tinyK||1, d=18*sz, R=24*sz;
   const pts=[[hero.x+d*sn,hero.y-d*cs],[hero.x-d*sn,hero.y+d*cs]];
-  for(const o of S.obstacles){
+  for(const o of S.obstacles){ if(o.met) continue;
     const cl=obCircles(o);
     if(o.type==='laser'&&o.on&&Math.abs(hero.x-o.x)<R+4&&hero.y>o.y1&&hero.y<o.y2) return o;     // the beam itself
     for(const r of obRects(o)) for(const p of pts){ const dx=p[0]-clamp(p[0],r[0],r[2]), dy=p[1]-clamp(p[1],r[1],r[3]); if(dx*dx+dy*dy<R*R) return o; }      /* the machines inside the ship are boxes */
@@ -4634,7 +4664,7 @@ function update(dt){
       if(S.tiny>0) S.tiny=Math.max(0,S.tiny-dt); if(S.wide>0) S.wide=Math.max(0,S.wide-dt); if(S.ghost>0) S.ghost=Math.max(0,S.ghost-dt);
       S.tinyK=lerp(S.tinyK||1,S.tiny>0?.58:1,Math.min(1,dt*5));
       { const tk=Math.ceil(S.tiny)+97*Math.ceil(S.wide)+9973*Math.ceil(S.ghost)+1000003*Math.ceil(S.slow); if(tk!==S.tk){ S.tk=tk; hud(); } }      /* the countdowns in the corner tick once a second */
-      if(S.zoneT<1) S.zoneT=Math.min(1,S.zoneT+dt/8); if(!(S.hull&&S.hull.in&&!S.hull.out)) S.zoneAge+=dt; seePlace(); zoneCue(dt);
+      if(S.zoneT<1&&!zoneHeld()) S.zoneT=Math.min(1,S.zoneT+dt/8); if(!(S.hull&&S.hull.in&&!S.hull.out)) S.zoneAge+=dt; seePlace(); zoneCue(dt);
       $('warn').classList.toggle('on',hero.heat>.25);
       hero.sx=hero.x*K; hero.sy=hero.y*K; hero.ss=.5*K*(S.tinyK||1);
       if(S.back!=null){ S.back+=dt/BACK_T; S.inv=Math.max(S.inv,1.1); if(S.back>=1) S.back=null; else { hero.sx-=(hero.x+BACK_X)*Math.pow(1-S.back,3)*K; hero.thrust=Math.max(hero.thrust,1-S.back); } }      /* nothing can hurt her until a moment after she is back in place */
