@@ -1042,21 +1042,26 @@ let W=1,H=1,DPR=1,K=1,K0=1,ZOOM=1,WW=1000,WH=620;
 /* the Wide view power pulls the camera back: the same screen shows more of the world */
 function setZoom(z){ ZOOM=z; K=K0*z; WW=W/K; WH=H/K; }
 /* the camera pulls back from the middle of the screen: everything in the world keeps its place and the view grows around it */
-/* the wide view: the camera pulls back quickly, and comes back slowly so that there is time to get used to it */
+/* the wide view: the camera pulls back and comes back in the same slow, soft way, so that there is time to get used to it. S.zu: how far along the move is; S.zd: where it is going */
 const ZOUT=.8, ZBACK=3.2;
 function zoomRun(dt,play,still){
   const zt=S.wide>0&&(play||still)?ZOUT:1; if(Math.abs(ZOOM-zt)<=.0004){ S.zu=null; return; }
-  if(zt===1&&still) return;      /* choosing a power or saving someone in the middle of the way back: it waits */
-  if(zt===1&&play){ if(S.zu==null){ S.zu=0; S.z0=ZOOM; } S.zu=Math.min(1,S.zu+dt/ZBACK); const u=S.zu; zoomAbout(u>=1?1:S.z0+(1-S.z0)*u*u*u*(u*(6*u-15)+10)); return; }
+  if(still) return;      /* choosing a power or saving someone: the camera waits for the flight to go on */
+  if(play){ if(S.zu!=null&&S.zd!==zt) S.zu=null;
+    if(S.zu==null){ if(zt<1&&inTurn()) return; S.zu=0; S.z0=ZOOM; S.zd=zt; }
+    S.zu=Math.min(1,S.zu+dt/ZBACK); const u=S.zu; zoomAbout(u>=1?zt:S.z0+(zt-S.z0)*u*u*u*(u*(6*u-15)+10)); return; }
   S.zu=null; zoomAbout(Math.abs(ZOOM-zt)<.002?zt:ZOOM+(zt-ZOOM)*Math.min(1,dt*3));
 }
+/* something is already changing: the scenery, the way in or out of the ship or the whale, a bonus, the intermission, or Robotina coming back in. The wide view lets it finish before it opens, and its seconds do not run meanwhile (camWaits) */
+const inTurn=()=>{ const h=S.hull; return S.back!=null||S.zoneT>0&&S.zoneT<1||!!(S.inter||S.gulp||S.bonus||S.super)||!!h&&(!h.in||h.out||h.x1-hero.x<S.speed*4); };
+const camWaits=()=>S.wide>0&&S.zu==null&&ZOOM>ZOUT+.004;
 /* one thing at a time: while the camera moves nothing else changes. camWide: the wide view is opening, closing, or about to close (9 s, the time a change of scenery takes); a giant ship, the whale or a bonus waits for that.
    zoneHeld: the change of scenery stands still while the camera moves, and does not even begin just before it does */
 const camWide=()=>S.wide>0&&S.wide<9||S.zu!=null||Math.abs(ZOOM-(S.wide>0?ZOUT:1))>.004;
-const camMoves=()=>S.zu!=null||Math.abs(ZOOM-(S.wide>0?ZOUT:1))>.004||!!S.inter&&(S.inter.k<1||S.inter.out)||!!(S.hull&&S.hull.whale&&S.hull.d&&!S.hull.sw);
+const camMoves=()=>S.zu!=null||S.wide<=0&&Math.abs(ZOOM-1)>.004||!!S.inter&&(S.inter.k<1||S.inter.out)||!!(S.hull&&S.hull.whale&&S.hull.d&&!S.hull.sw);
 const zoneHeld=()=>S.interDue||camMoves()||S.zoneT===0&&camWide();
 /* fewer things on the way while the camera comes back: it starts early enough for the last crowd to be gone by then */
-function zoomCalm(){ return S.zu!=null||S.wide>0&&S.wide<clamp(WW/Math.max(1,S.speed),1.5,5)?.42:1; }
+function zoomCalm(){ return S.zu!=null&&S.zd===1||S.wide>0&&S.wide<clamp(WW/Math.max(1,S.speed),1.5,5)?.42:1; }
 function zoomAbout(z){
   const w0=WW, h0=WH; setZoom(z); const dx=(WW-w0)/2, dy=(WH-h0)/2;
   for(const o of S.obstacles){ o.x+=dx; o.y+=dy; if(o.y0!==undefined) o.y0+=dy; if(o.y1!==undefined){ o.y1+=dy; o.y2+=dy; } }
@@ -1064,6 +1069,8 @@ function zoomAbout(z){
   for(const q of S.parts){ q.x+=dx; q.y+=dy; }
   for(const q of S.zaps||[]){ q[0]+=dx; q[1]+=dy; }
   if(S.astro){ S.astro.x+=dx; S.astro.y+=dy; }
+  for(const q of S.glows||[]){ q.x+=dx; q.y+=dy; } if(S.emb&&S.emb.it&&!S.emb.it.f){ S.emb.it.x+=dx; S.emb.it.y+=dy; }
+  if(S.bonus){ S.bonus.y+=dy; for(const q of S.bonus.coins){ q.x+=dx; q.y+=dy; } } if(S.super){ for(const q of S.super.rain){ q.x+=dx; q.y+=dy; } for(const q of S.super.hoops) q.x+=dx; }
   if(ASTRO.on){ ASTRO.x+=dx; ASTRO.y+=dy; }
   hero.x+=dx; hero.y+=dy;
 }
@@ -1598,26 +1605,31 @@ function tinted(k,col){ const id=k+col; if(FX.tint[id]) return FX.tint[id]; cons
 /* a strip that repeats sideways as the flight goes on */
 const DRIFT=new WeakMap();
 function drift(c,im,w,h,y,sp){ let q=DRIFT.get(im); if(!q){ q=c.createPattern(im,'repeat'); DRIFT.set(im,q); }      /* a repeating pattern: no line where one copy meets the next */
-  q.setTransform(new DOMMatrix([w/im.width,0,0,h/im.height,-((FX.d*K*sp)%w),y])); c.fillStyle=q; c.fillRect(0,y,W,h); }
+  q.setTransform(new DOMMatrix([w/im.width,0,0,h/im.height,-((FX.d*K*sp)%w),y])); c.fillStyle=q; c.fillRect(-skyM(W),y,W+skyM(W)*2,h); }
 /* every zone shows its own piece of the nebula: sky = [how much larger, how far along, how far down, mirrored sideways, mirrored up and down] */
-function skies(b){ const im=TEX.nebula; zoneMix().forEach((m,i)=>{ const k=ZONES[m[0]].sky||[1,0,0,0,0], w=Math.max(H*2,W*.8)*k[0], h=H*k[0], x=-((FX.d*K*.012+w*k[1])%w), y=-(h-H)*k[2]; let q=DRIFT.get(im); if(!q){ q=b.createPattern(im,'repeat'); DRIFT.set(im,q); }
-  q.setTransform(new DOMMatrix([(k[3]?-1:1)*w/im.width,0,0,(k[4]?-1:1)*h/im.height,x,k[4]?y+h:y])); b.globalAlpha=m[1]; b.globalCompositeOperation=i?'lighter':'source-over'; b.fillStyle=q; b.fillRect(0,0,W,H); }); b.globalAlpha=1; b.globalCompositeOperation='source-over'; }      /* one sky goes out exactly as much as the other comes up: the light never piles up */
+function skies(b){ const im=TEX.nebula; zoneMix().forEach((m,i)=>{ const k=ZONES[m[0]].sky||[1,0,0,0,0], h=Math.max(H*k[0],H*(1+2*SKYM)), w=Math.max(H*2,W*.8)*h/H, x=-((FX.d*K*.012+w*k[1])%w), y=-H*SKYM-(h-H*(1+2*SKYM))*k[2]; let q=DRIFT.get(im); if(!q){ q=b.createPattern(im,'repeat'); DRIFT.set(im,q); }
+  q.setTransform(new DOMMatrix([(k[3]?-1:1)*w/im.width,0,0,(k[4]?-1:1)*h/im.height,x,k[4]?y+h:y])); b.globalAlpha=m[1]; b.globalCompositeOperation=i?'lighter':'source-over'; b.fillStyle=q; skyFill(b); }); b.globalAlpha=1; b.globalCompositeOperation='source-over'; }      /* one sky goes out exactly as much as the other comes up: the light never piles up */
 /* sky, nebula, zone colours and suns move so slowly that they are painted on a smaller canvas, once every few frames */
 function backdrop(c,t){
-  const B=FX.back, w=Math.ceil(W), h=Math.ceil(H), moving=S.zoneFrom!=null&&S.zoneT!=null&&S.zoneT<1; let go=false;
+  const B=FX.back, mx=Math.ceil(skyM(W)), my=Math.ceil(skyM(H)), w=Math.ceil(W)+mx*2, h=Math.ceil(H)+my*2, moving=S.zoneFrom!=null&&S.zoneT!=null&&S.zoneT<1; let go=false;
   if(B.width!==w||B.height!==h){ B.width=w; B.height=h; go=true; }
-  if(go||FX.bz!==S.zone||++FX.bn>=(moving?2:4)){ FX.bn=0; FX.bz=S.zone; const b=B.getContext('2d'); b.globalAlpha=1; b.globalCompositeOperation='source-over'; b.fillStyle='#02030a'; b.fillRect(0,0,w,h);
+  if(go||FX.bz!==S.zone||++FX.bn>=(moving?2:4)){ FX.bn=0; FX.bz=S.zone; const b=B.getContext('2d'); b.globalAlpha=1; b.globalCompositeOperation='source-over'; b.fillStyle='#02030a'; b.setTransform(1,0,0,1,0,0); b.fillRect(0,0,w,h); b.setTransform(1,0,0,1,mx,my);
     b.imageSmoothingQuality='high'; skies(b); sceneryBack(b); scenerySuns(b,t); for(const m of zoneMix()) if(ZONES[m[0]].eclipse) eclipse(b,t,m[1],m[2]*W*.8-m[3]*1.2*K,true); }
-  c.globalAlpha=1; c.drawImage(B,0,0,w,h);
+  c.globalAlpha=1; c.drawImage(B,-mx,-my,w,h);
 }
+/* the wide view reaches the sky too: it draws back with the camera, a little less than what is near because it is far away, and more of it comes into sight at the edges. skyQ: how much smaller it is; SKYM: how much sky there is past each edge of the normal view, as a part of the screen.
+   All of it is laid out for the normal view (K0) and then shrunk around the middle. When its places depended on the zoom, planets shrank where they stood and clouds and stars shot sideways while the camera moved */
+const SKYM=.07, skyQ=()=>1-(1-ZOOM)*.6, skyM=v=>ZOOM<.9995?v*SKYM:0, skyAt=(v,m)=>m/2+(v-m/2)*skyQ();
+function skyFill(c){ const x=skyM(W), y=skyM(H); c.fillRect(-x,-y,W+x*2,H+y*2); }
 function drawSpace(c,t){
-  const bk=bonusK(); if(bk<1) drawSky(c,t); if(bk>0) (S.super?superSky:bonusSky)(c,t,bk);
+  const bk=bonusK(), k=K, q=skyQ(); K=K0; try{ if(bk<1){ c.save(); c.translate(W/2*(1-q),H/2*(1-q)); c.scale(q,q); drawSky(c,t); c.restore(); } if(bk>0) (S.super?superSky:bonusSky)(c,t,bk); } finally{ K=k; }
+  if(bk<1) skyGlow(c);
 }
 function starField(c,t,go){
   const FW=Math.max(W,H)*1.35;
   for(const s of STARS){
-    let x=(s.x*FW-go*K*(.2+.5*s.z))%FW; if(x<0) x+=FW; if(x>W+4) continue;
-    const y=s.y*H, tw=Math.sin(t*2.2+s.tw), a=(.4+.6*s.z)*(.72+.28*tw), sz=s.s*(.7+.35*K);
+    let x=(s.x*FW-go*K*(.2+.5*s.z))%FW; if(x<0) x+=FW; x-=W*SKYM; if(x>W+skyM(W)+4) continue;
+    const y=(s.y*(1+2*SKYM)-SKYM)*H, tw=Math.sin(t*2.2+s.tw), a=(.4+.6*s.z)*(.72+.28*tw), sz=s.s*(.7+.35*K);
     c.globalAlpha=a; c.fillStyle=s.c<.14?'#ffd9b0':s.c<.36?'#bcd4ff':'#ffffff';
     if(sz<1.3) c.fillRect(x,y,sz,sz); else { c.beginPath(); c.arc(x,y,sz*.6,0,7); c.fill(); }
     if(s.s>1.75){ c.globalAlpha=a*.4; const g=s.c<.36&&s.c>=.14?GLOW.cyan:GLOW.white; c.drawImage(g,x-sz*3,y-sz*3,sz*6,sz*6);
@@ -1636,7 +1648,6 @@ function drawSky(c,t){
   if(FX.q>0){ c.save(); c.globalCompositeOperation='lighter';
     for(const m of zoneMix()){ const z=ZONES[m[0]]; c.globalAlpha=m[1]*(z.haze||.2); drift(c,tinted('haze',z.air||'120,150,255'),Math.max(W*1.15,H*1.6),H*.5,H*.48,.05); }
     c.restore(); }
-  skyGlow(c);
 }
 /* a belt of far, tiny asteroids: small, dim and without any danger */
 function drawBelt(c,t){
@@ -1671,7 +1682,7 @@ const EDGE={C:208,N:5,on:true,cv:mk(8,8),hv:mk(8,8),src:[],pts:[],n:0};
 function edgeSrc(){
   const L=EDGE.src; L.length=0; const out=(1-hullCover())*(1-bonusK()); EDGE.out=out; if(out<.02) return;
   for(const m of zoneMix()){ const z=ZONES[m[0]], q=z.suns.length?z.suns:z.eclipse?[[z.eclipse[0],z.eclipse[1],215,225,255,.9]]:[[.72,-.12].concat((z.air||'190,215,255').split(',').map(Number),.42)];
-    q.forEach((u,i)=>L.push({x:u[0]*W,y:u[1]*H,c:[u[2],u[3],u[4]],k:(.5+.5*u[5])*m[1]*out,sun:!!z.suns.length||!!z.eclipse,id:m[0]+'.'+i})); }
+    q.forEach((u,i)=>L.push({x:skyAt(u[0]*W,W),y:skyAt(u[1]*H,H),c:[u[2],u[3],u[4]],k:(.5+.5*u[5])*m[1]*out,sun:!!z.suns.length||!!z.eclipse,id:m[0]+'.'+i})); }
 }
 /* the small lights of the moment, in world units: x, y, reach, strength, colour, whose it is */
 function edgePts(t){
@@ -1734,9 +1745,9 @@ const sunK=(z,i)=>1-(FX.oc&&FX.oc[z+'.'+i]||0);
 function drawLens(c,t){
   if(FX.q<1) return; c.save(); c.globalCompositeOperation='lighter';
   const M=Math.max(W,H), out=(1-hullCover())*(1-bonusK()); if(out<.02){ c.restore(); return; }      /* no glare from the sun inside the ship */
-  for(const m of zoneMix()) for(const [si,s] of ZONES[m[0]].suns.entries()){ const a=m[1]*s[5]*out*SUNK*sunK(m[0],si), x=W*s[0], y=H*s[1], dx=W/2-x, dy=H/2-y, col=s[2]+','+s[3]+','+s[4], im=tinted('disc',col);
+  for(const m of zoneMix()) for(const [si,s] of ZONES[m[0]].suns.entries()){ const a=m[1]*s[5]*out*SUNK*sunK(m[0],si), x=skyAt(W*s[0],W), y=skyAt(H*s[1],H), dx=W/2-x, dy=H/2-y, col=s[2]+','+s[3]+','+s[4], im=tinted('disc',col);
     if(FX.q>1) for(const g of [[.42,.018,.1],[.72,.034,.05],[1.18,.014,.1],[1.5,.06,.035],[1.86,.026,.06]]){ const r=M*g[1]*(1+.03*Math.sin(t*.6+g[0]*9)); c.globalAlpha=g[2]*a; c.drawImage(im,x+dx*g[0]-r,y+dy*g[0]-r,r*2,r*2); } }
-  if(FX.q>1&&!reduce) for(const m of zoneMix()){ const im=tinted('disc',ZONES[m[0]].air||'150,180,255'), sp=W+160; for(const b of BOKEH){ let x=(b.x*sp-S.scroll*K*b.z)%sp; if(x<0) x+=sp; const r=b.s*(.7+.4*K); c.globalAlpha=b.a*m[1]*out; c.drawImage(im,x-80-r,b.y*H-r,r*2,r*2); } }
+  if(FX.q>1&&!reduce) for(const m of zoneMix()){ const im=tinted('disc',ZONES[m[0]].air||'150,180,255'), sp=W+160; for(const b of BOKEH){ let x=(b.x*sp-S.scroll*K0*b.z)%sp; if(x<0) x+=sp; const r=b.s*(.7+.4*K); c.globalAlpha=b.a*m[1]*out; c.drawImage(im,x-80-r,b.y*H-r,r*2,r*2); } }
   c.restore();
 }
 /* the nearest layer of all: light that passes between her and the glass. First the colour of the place falls on everything ('multiply'),
@@ -1753,7 +1764,7 @@ function drawFront(c,t){
   if(out>.02){ c.globalCompositeOperation='multiply'; for(const m of zoneMix()){ c.globalAlpha=.8*m[1]*out; c.drawImage(gradeTex(m[0]),0,0,W,H); } }
   /* broad shafts of light crossing the view a little faster than the obstacles */
   if(out>.02) for(const m of zoneMix()){ const z=ZONES[m[0]], u=z.suns[0], col=u?u[2]+','+u[3]+','+u[4]:z.air||'190,215,255', im=tinted('shaft',col), L=Math.hypot(W,H)*1.25, sp=W*1.9+H; for(const q of FRONT.shafts){ if(FX.q<2&&q[1]>.25) continue;
-      let x=(q[0]*sp-(reduce?0:FX.d*K*.55*q[3]))%sp; if(x<0) x+=sp; x-=W*.45+H*.25; const w=Math.max(W*q[1],90)*1.5, br=.82+.18*Math.sin(t*.7+q[0]*9); c.save(); c.translate(x,H/2); c.rotate(.42); const A=q[2]*br*m[1]*out*(u?.45+.55*sunK(m[0],0):1);
+      let x=(q[0]*sp-(reduce?0:FX.d*K0*.55*q[3]))%sp; if(x<0) x+=sp; x-=W*.45+H*.25; const w=Math.max(W*q[1],90)*1.5, br=.82+.18*Math.sin(t*.7+q[0]*9); c.save(); c.translate(x,H/2); c.rotate(.42); const A=q[2]*br*m[1]*out*(u?.45+.55*sunK(m[0],0):1);
       c.globalCompositeOperation='overlay'; c.globalAlpha=A*.6; c.drawImage(im,-w/2,-L/2,w,L); c.globalCompositeOperation='lighter'; c.globalAlpha=A*.04; c.drawImage(im,-w/2,-L/2,w,L); c.restore();
       /* whoever is inside the shaft lights up far more than the sky around */
       const lit=(px,py,r,k)=>{ const d=Math.abs((px-x)*Math.cos(.42)+(py-H/2)*Math.sin(.42))/(w*.42), v=k*A*Math.exp(-d*d*2.2); if(v<.04) return; c.globalCompositeOperation='overlay'; c.globalAlpha=Math.min(1,v); c.drawImage(GLOW.white,px-r,py-r,r*2,r*2); };
@@ -1762,7 +1773,7 @@ function drawFront(c,t){
   if(h&&!h.whale&&cov>.02){ const st=HULL.strip/LAMPS, im=tinted('shaft','255,238,190'), y0=hullEdge(-1)*K, hg=h.hh*2*K; let q=h.x0+HULL.strip*.17; if(q<-300) q+=Math.ceil((-300-q)/st)*st; c.save(); c.beginPath(); c.rect(h.x0*K,y0,(h.x1-h.x0)*K,hg); c.clip(); c.globalCompositeOperation='multiply';
     c.globalAlpha=1; c.fillStyle='rgb(176,190,236)'; c.fillRect(Math.max(0,h.x0*K),y0,W,hg); c.globalCompositeOperation='overlay'; c.globalAlpha=h.dark?0:.7; for(;q<Math.min(h.x1,WW+300);q+=st) c.drawImage(im,(q-80)*K,y0,160*K,hg); c.restore(); }
   /* a few specks of light very close to the glass, small and quick */
-  if(FX.q>1&&!reduce&&out>.02){ c.globalCompositeOperation='lighter'; for(const m of zoneMix()){ const im=tinted('dot',ZONES[m[0]].air||'190,215,255'), sp=W+120; for(const b of FRONT.glints){ let x=(b.x*sp-FX.d*K*b.z)%sp; if(x<0) x+=sp; x-=60; const v=Math.max(0,Math.sin(t*2.1+b.p)), r=b.s*(.6+.4*K); if(v<.05) continue; c.globalAlpha=.42*v*m[1]*out; c.drawImage(im,x-r,b.y*H-r,r*2,r*2); c.globalAlpha*=.8; c.drawImage(GLOW.white,x-r*3.2,b.y*H-1,r*6.4,2); } } }
+  if(FX.q>1&&!reduce&&out>.02){ c.globalCompositeOperation='lighter'; for(const m of zoneMix()){ const im=tinted('dot',ZONES[m[0]].air||'190,215,255'), sp=W+120; for(const b of FRONT.glints){ let x=(b.x*sp-FX.d*K0*b.z)%sp; if(x<0) x+=sp; x-=60; const v=Math.max(0,Math.sin(t*2.1+b.p)), r=b.s*(.6+.4*K); if(v<.05) continue; c.globalAlpha=.42*v*m[1]*out; c.drawImage(im,x-r,b.y*H-r,r*2,r*2); c.globalAlpha*=.8; c.drawImage(GLOW.white,x-r*3.2,b.y*H-1,r*6.4,2); } } }
   c.restore();
 }
 /* bloom: a tiny copy of the picture keeps only what is bright, is blurred by its own size, and is added back as light */
@@ -1835,13 +1846,13 @@ function sceneryBack(c){
   const mix=zoneMix(); let r=0,g=0,b=0,al=0;
   for(const m of mix){ const z=ZONES[m[0]].tint, k=z[3]*m[1]; r+=z[0]*k; g+=z[1]*k; b+=z[2]*k; al+=k; }
   c.save();
-  if(al>.01){ c.globalCompositeOperation='color'; c.globalAlpha=Math.min(1,al); c.fillStyle='rgb('+(r/al|0)+','+(g/al|0)+','+(b/al|0)+')'; c.fillRect(0,0,W,H); }
+  if(al>.01){ c.globalCompositeOperation='color'; c.globalAlpha=Math.min(1,al); c.fillStyle='rgb('+(r/al|0)+','+(g/al|0)+','+(b/al|0)+')'; skyFill(c); }
   c.globalCompositeOperation='lighter'; c.globalAlpha=1;
   for(const m of mix) for(const q of ZONES[m[0]].blobs){ const x=q[0]*W, y=q[1]*H, rr=q[2]*Math.max(W,H), gr=c.createRadialGradient(x,y,0,x,y,rr), col=q[3]+','+q[4]+','+q[5];
-    gr.addColorStop(0,'rgba('+col+','+(q[6]*m[1]).toFixed(3)+')'); gr.addColorStop(1,'rgba('+col+',0)'); c.fillStyle=gr; c.fillRect(0,0,W,H); }
+    gr.addColorStop(0,'rgba('+col+','+(q[6]*m[1]).toFixed(3)+')'); gr.addColorStop(1,'rgba('+col+',0)'); c.fillStyle=gr; skyFill(c); }
   /* the warm zones went brown in the dark: up makes the bright part of the cloud brighter, and sh is a second colour that fills the shadows, more and more of it away from the sun */
-  for(const m of mix){ const z=ZONES[m[0]]; if(!z.sh) continue; c.globalCompositeOperation='color-dodge'; const u=Math.round(z.up*255*m[1]); c.fillStyle='rgb('+u+','+u+','+u+')'; c.fillRect(0,0,W,H);
-    c.globalCompositeOperation='screen'; const q=z.suns[0]||[.55,.1], x=q[0]*W, y=q[1]*H, gr=c.createRadialGradient(x,y,0,x,y,Math.hypot(W,H)*.95), col=z.sh.join(); for(const p of [[0,.1],[.3,.42],[.65,.86],[1,1]]) gr.addColorStop(p[0],'rgba('+col+','+(p[1]*m[1]).toFixed(3)+')'); c.fillStyle=gr; c.fillRect(0,0,W,H); }
+  for(const m of mix){ const z=ZONES[m[0]]; if(!z.sh) continue; c.globalCompositeOperation='color-dodge'; const u=Math.round(z.up*255*m[1]); c.fillStyle='rgb('+u+','+u+','+u+')'; skyFill(c);
+    c.globalCompositeOperation='screen'; const q=z.suns[0]||[.55,.1], x=q[0]*W, y=q[1]*H, gr=c.createRadialGradient(x,y,0,x,y,Math.hypot(W,H)*.95), col=z.sh.join(); for(const p of [[0,.1],[.3,.42],[.65,.86],[1,1]]) gr.addColorStop(p[0],'rgba('+col+','+(p[1]*m[1]).toFixed(3)+')'); c.fillStyle=gr; skyFill(c); }
   c.restore();
 }
 const SUNK=.58;      /* how strong the suns are: they must never outshine what she has to dodge */
@@ -1849,7 +1860,7 @@ function scenerySuns(c,t){
   c.save(); c.globalCompositeOperation='lighter'; const sr=Math.max(W,H)*.5;
   for(const m of zoneMix()) for(const [si,s] of ZONES[m[0]].suns.entries()){ const sx=W*s[0], sy=H*s[1], a=m[1]*s[5]*SUNK*(.22+.78*sunK(m[0],si)), col=s[2]+','+s[3]+','+s[4], g=c.createRadialGradient(sx,sy,0,sx,sy,sr);
     for(const q of [[0,1],[.022,1],[.034,.72],[.05,.44],[.08,.27],[.13,.16],[.22,.085],[.36,.038],[.6,.012],[1,0]]) g.addColorStop(q[0],'rgba('+(q[0]<.03?'255,252,240':col)+','+(q[1]*a).toFixed(3)+')');
-    c.globalAlpha=1; c.fillStyle=g; c.fillRect(0,0,W,H);
+    c.globalAlpha=1; c.fillStyle=g; skyFill(c);
     if(FX.q>0){ const R=sr*.62, im=tinted('rays',col); c.translate(sx,sy);
       c.rotate(t*.018); c.globalAlpha=a*(.62+.06*Math.sin(t*.9)); c.drawImage(im,-R,-R,R*2,R*2); c.rotate(-t*.018);
       if(FX.q>1){ c.rotate(1.3-t*.011); c.globalAlpha=a*.42; c.drawImage(im,-R*1.35,-R*1.35,R*2.7,R*2.7); c.rotate(t*.011-1.3); }
@@ -2064,11 +2075,12 @@ function drawEarth(c,ox,oy){
   c.fillStyle=g; c.fillRect(-12,apex-110,WW*.55+12,WH-apex+120); c.restore();
 }
 /* faint dust streaks: the only thing that tells you how fast she is going now that the Earth barely turns */
-const DUST=[]; for(let i=0;i<24;i++) DUST.push({x:Math.random(),y:Math.random(),z:.7+Math.random()*1.1,a:.07+Math.random()*.15,w:.7+Math.random()*.9});
+const DUST=[]; for(let i=0;i<30;i++) DUST.push({x:Math.random(),y:Math.random(),z:.7+Math.random()*1.1,a:.07+Math.random()*.15,w:.7+Math.random()*.9});
 function drawDust(c){
-  const span=WW+240, k=clamp(S.speed/300,0,1)*(1-.7*hullCover()); if(k<=0) return;
+  const wide=W/K0/ZOUT, span=wide+240, k=clamp(S.speed/300,0,1)*(1-.7*hullCover());      /* the same width whatever the zoom, so that no streak jumps while the camera moves */
+  if(k<=0) return;
   c.strokeStyle='#cfe4ff'; c.lineCap='round';
-  for(const d of DUST){ let x=(d.x*span-S.scroll*d.z)%span; if(x<0) x+=span; x-=120;
+  for(const d of DUST){ let x=(d.x*span-S.scroll*d.z)%span; if(x<0) x+=span; x-=120+(wide-WW)/2;
     const y=20+d.y*(WH-40), l=clamp(S.speed*d.z*.045,2,64);
     c.globalAlpha=d.a*k; c.lineWidth=d.w; c.beginPath(); c.moveTo(x,y); c.lineTo(x+l,y); c.stroke(); }
   c.globalAlpha=1;
@@ -3190,6 +3202,9 @@ function nextAstro(){
   else { let u=Math.random(); for(const a of R) if(a.id!==last&&!hit){ const p=odds(a); if(u<p) hit=a; else u-=p; } }
   if(!hit){ L=fresh(L); hit=L[Math.random()*L.length|0]; }
   nextAstro.last=hit.id; return hit; }
+/* the last thing in a bonus is an astronaut, still under the sky of the bonus: always in the super one, and in the other one when the whole word was collected. False while they are on the way; once they are saved or gone by, the scenery goes back.
+   They are extra: whoever is missed does not come again, and the ones brought by the levels come at their own time all the same */
+function lastAstro(b){ if(b.an) return !S.astro&&S.back==null; if(S.astro) return false; b.an=true; const a=nextAstro(); S.astro={a,x:WW+70,y:rand(WH*.3,WH*.62),t:0,ph:rand(0,6.283),got:0,extra:true}; astroWarm(a); tone(740,.12,'square',.06); voice('ask',.12); return false; }
 function tickAstro(){
   if(S.astro||!S.astroDue||S.hull||S.bonus||S.super||S.superDue||S.inter||S.interDue||S.score<S.astroAt) return;      /* nobody drifts inside the giant ship: they wait for the way out */
   const a=nextAstro();
@@ -3408,7 +3423,7 @@ function drawFinale(c,t){
   if(S.flash>0){ c.globalAlpha=Math.pow(S.flash,1.4); c.fillStyle='#fff6df'; c.fillRect(0,0,W,H); c.globalAlpha=1; }
 }
 function saveAstro(){
-  const fr=S.astro; fr.got=.001; S.astroDue=false; S.runSaved++; (S.runA||(S.runA=[])).push(fr.a.id);
+  const fr=S.astro; fr.got=.001; if(!fr.extra) S.astroDue=false; S.runSaved++; (S.runA||(S.runA=[])).push(fr.a.id);
   colorDue();
   if(!isSaved(fr.a)){ SAVE.saved.push(fr.a.id); storeSave(); } else if(SAVE.given.includes(fr.a.id)){ SAVE.given=SAVE.given.filter(x=>x!==fr.a.id); storeSave(); }
   astroDue();
@@ -3427,7 +3442,7 @@ function moveAstro(dt,P){
   if(P==='play'){ const dx=hero.x-fr.x, dy=hero.y-fr.y, d=Math.hypot(dx,dy)||1, m=S.pw.magnet;
     if(m&&d<230+80*m){ const v=170*m*dt; fr.x+=dx/d*v; fr.y+=dy/d*v; }
     if(d<72+18*m){ saveAstro(); return; } }
-  if(fr.x<-90){ S.astro=null; if(P==='play') S.astroAt=S.score+90; }
+  if(fr.x<-90){ S.astro=null; if(P==='play'&&!fr.extra) S.astroAt=S.score+90; }
 }
 /* placeholder astronaut, about 40 wide and 56 tall around the origin */
 function astroFig(c,sw){
@@ -3565,7 +3580,7 @@ function bonusRun(dt){      // true: nothing else may appear
       if(n===b.got.length){ b.won=b.t; fanfare(); if(!reduce) confetti($('hud')); voice('happy',.35); S.pend=(S.pend||0)+1; S.triple=(S.triple||0)+1; hud(); } }      /* the prize: a choice of power where all three are hers */
     else if(o.x<-90) b.coins.splice(i,1); }
   if(b.won&&!b.gave&&b.t>b.won+1.5){ b.gave=true; if(S.triple>0&&S.pend>0){ S.chain=true; openPick(); if(S.phase!=='pick') S.chain=false; hud(); return true; } }      /* the word is complete: the prize opens by itself after a moment of party, and the powers stored before come right after it, one by one */
-  if(!b.out&&(b.won?b.t>b.won+2.6:(b.next>=L&&!b.coins.length))) b.out=true;
+  if(!b.out&&(b.won?b.t>b.won+2.6&&lastAstro(b):(b.next>=L&&!b.coins.length))) b.out=true;
   return true;
 }
 /* both bonus skies are soft light, so they are painted at the size of the page and not in every one of the screen's own pixels: a quarter of the work on a sharp screen */
@@ -3853,7 +3868,7 @@ function superRun(dt){      // true: nothing else may appear
   for(let i=b.rain.length-1;i>=0;i--){ const o=b.rain[i]; o.x-=S.speed*dt; o.y=Math.min(o.y+o.vy*dt,hi+50); tractor(o,dt); const dx=hero.x-o.x, dy=hero.y-o.y, d=Math.hypot(dx,dy)||1;
     if(d<150){ const q=Math.min(1,dt*7*(1-d/170)); o.x+=dx*q; o.y+=dy*q; }      /* close by, they come to her */
     if(d<(o.k?80:66)){ b.rain.splice(i,1); superGet(o,b); superPop(b,o); } else if(o.x<-120) b.rain.splice(i,1); }
-  if(!b.out&&b.t>=SUPER.secs&&!b.rain.length){ b.out=true; fanfare(); if(!reduce) confetti($('hud')); voice('happy',.3); }
+  if(!b.out&&b.t>=SUPER.secs&&!b.rain.length){ if(!b.cheer){ b.cheer=b.t; fanfare(); if(!reduce) confetti($('hud')); voice('happy',.3); } if(b.t>b.cheer+.8&&lastAstro(b)) b.out=true; }
   superFx(b,dt);
   return true;
 }
@@ -3962,15 +3977,15 @@ function superFront(c,t,k){ if(FX.q<1) return;
   if(PSY.gl){ const v=PSY.cv, w=Math.round(v.width*.5), h=Math.round(v.height*.5), F=PSY.front||(PSY.front=mk(8,8)), x=F.getContext('2d'), size=F.width!==w||F.height!==h;
     if(size||((PSY.n=(PSY.n||0)+1)&1)){ if(size){ F.width=w; F.height=h; } x.clearRect(0,0,w,h);
       x.save(); x.globalAlpha=.42; x.translate(w*.5,h*.5); x.rotate(Math.PI+.25*Math.sin(t*.06)); x.drawImage(v,-w*1.05,-h*1.05,w*2.1,h*2.1); x.restore();      /* near gas: the same clouds, twice as large and turned round, so they never match the ones behind */
-      x.save(); x.scale(w/W,h/H); shaftTex(); const L=Math.hypot(W,H)*1.25, sp=W*1.6+H, bw=Math.max(W*.24,130), run=reduce?0:FX.d*K; x.globalCompositeOperation='lighter';
+      x.save(); x.scale(w/W,h/H); shaftTex(); const L=Math.hypot(W,H)*1.25, sp=W*1.6+H, bw=Math.max(W*.24,130), run=reduce?0:FX.d*K0; x.globalCompositeOperation='lighter';
       for(let i=0;i<3;i++){ let q=(i/3*sp-run*(.7+.12*(i%2)))%sp; if(q<0) q+=sp; q-=W*.3+H*.25; x.save(); x.translate(q,H/2); x.rotate(.42); x.globalAlpha=.3+.05*Math.sin(t*.8+i*2); x.drawImage(tinted('shaft',PSYCOL[i*2%6]),-bw/2,-L/2,bw,L); x.restore(); } x.restore(); }
     c.save(); c.imageSmoothingQuality='low'; c.globalCompositeOperation='overlay'; c.globalAlpha=k*.28; c.drawImage(v,0,0,W,H); c.globalCompositeOperation='lighter'; c.globalAlpha=k*.55; c.drawImage(F,0,0,W,H); c.restore(); }      /* all of it is put together small and laid over the picture in one go */
-  bonusFront(c,t,k,PSYCOL,null,false,0); if(reduce) return; const run=FX.d*K; c.save(); c.globalCompositeOperation='lighter'; const q=W+500;      /* streaks of light close to the glass */
+  bonusFront(c,t,k,PSYCOL,null,false,0); if(reduce) return; const run=FX.d*K0; c.save(); c.globalCompositeOperation='lighter'; const q=W+500;      /* streaks of light close to the glass */
   FRONT.glints.forEach((b,i)=>{ let x=(b.x*q-run*(1.5+b.z*.4))%q; if(x<0) x+=q; const w=140+(i%5)*50, h=2+(i%3)*1.4, y=(i%2?b.y*.22:1-b.y*.22)*H; c.globalAlpha=k*.6; c.drawImage(tinted('dot',EMB.col[i%2]),x-w-120,y-h*2,w,h*4); c.globalAlpha=k*.7; c.drawImage(GLOW.white,x-w*.8-120,y-h/2,w*.7,h); }); c.restore(); }
 
 /* what passes between her and the glass in the bonus zone: wisps of bright mist, broad beams of coloured light that paint her and the
    gold blocks as they go by, soft discs out of focus and quick sparkles */
-function bonusFront(c,t,k,P=RAINBOW,items=S.bonus&&S.bonus.coins,mist=true,beams=4){ shaftTex(); const run=reduce?0:FX.d*K, L=Math.hypot(W,H)*1.25, alive=S.phase!=='over'&&S.phase!=='dead';
+function bonusFront(c,t,k,P=RAINBOW,items=S.bonus&&S.bonus.coins,mist=true,beams=4){ shaftTex(); const run=reduce?0:FX.d*K0, L=Math.hypot(W,H)*1.25, alive=S.phase!=='over'&&S.phase!=='dead';
   if(mist){ const im=TEX.bfog, h=H*1.5, w=Math.max(h*1.7,W*1.5); let q=TEX.bfogP; if(!q) q=TEX.bfogP=c.createPattern(im,'repeat'); c.save(); c.globalAlpha=k*.3; q.setTransform(new DOMMatrix([w/im.width,0,0,h/im.height,-((run*1.25)%w),-H*.25])); c.fillStyle=q; c.fillRect(0,0,W,H); c.restore(); }
   const sp=W*1.6+H, w=Math.max(W*.2,120), at=(px,py,x)=>Math.abs((px-x)*Math.cos(.42)+(py-H/2)*Math.sin(.42))/(w*.45);
   for(let i=0;i<beams;i++){ let x=(i/beams*sp-run*(.7+.12*(i%2)))%sp; if(x<0) x+=sp; x-=W*.3+H*.25; const col=P[(i*2+(i>2?1:0))%6], im=tinted('shaft',col), br=.85+.15*Math.sin(t*.8+i*2);
@@ -4710,7 +4725,7 @@ function update(dt){
       if(S.whee<=0&&((S.holdT>1.1&&!S.heldSaid)||(hero.y<90&&!S.highSaid))){ S.heldSaid=S.holdT>1.1; S.highSaid=hero.y<90; S.whee=2.6; voice(Math.random()<.5?'whee':'yay'); }
       hero.x=hero.r0=heroX(); hero.rot+=(.26+hero.vy*.0006-hero.rot)*Math.min(1,dt*5.5); hero.mood=held?'focus':'happy'; hero.pose=POSES.fly;      /* she leans with her speed, but eases into the new angle */
       { const fl=lim[1]; if(hero.y>fl){ hero.y=fl; if(hero.vy>0) hero.vy=0; } hero.heat=0; }      /* nothing burns down there any more: the bottom of the screen just holds her, like the top */
-      if(S.tiny>0) S.tiny=Math.max(0,S.tiny-dt); if(S.wide>0) S.wide=Math.max(0,S.wide-dt); if(S.ghost>0) S.ghost=Math.max(0,S.ghost-dt);
+      if(S.tiny>0) S.tiny=Math.max(0,S.tiny-dt); if(S.wide>0&&!camWaits()) S.wide=Math.max(0,S.wide-dt); if(S.ghost>0) S.ghost=Math.max(0,S.ghost-dt);
       S.tinyK=lerp(S.tinyK||1,S.tiny>0?.58:1,Math.min(1,dt*5));
       { const tk=Math.ceil(S.tiny)+97*Math.ceil(S.wide)+9973*Math.ceil(S.ghost)+1000003*Math.ceil(S.slow); if(tk!==S.tk){ S.tk=tk; hud(); } }      /* the countdowns in the corner tick once a second */
       if(S.zoneT<1&&!zoneHeld()) S.zoneT=Math.min(1,S.zoneT+dt/8); if(!(S.hull&&S.hull.in&&!S.hull.out)) S.zoneAge+=dt; seePlace(); zoneCue(dt);
