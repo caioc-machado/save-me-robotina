@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Save Me Robotina</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -42,6 +42,11 @@ body{background:var(--void);color:var(--ink);font-family:var(--font-body);overfl
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 /* on a touch screen a picture whose box has another shape, for a moment or because the browser measured it late, is cropped or framed, never squeezed */
 @media (pointer:coarse){#stage{object-fit:cover} :where(img){object-fit:contain}}
+/* opened from the Home Screen, an iPhone may count the window without the clock's bar even when there is none, and a black band stays at the bottom. fitScreen() finds the missing height (--gap) and the page takes it:
+   the sky goes on to the edge, what stands in the corners goes to the real corners, and Robotina and everything she meets keep their shape */
+html.fit{height:calc(100% + var(--gap,0px))} html.fit body{transform:translateZ(0)}
+/* a screen with a notch: the sky goes under it, the rest stays clear of it */
+.screen{border:0 solid transparent;border-left-width:env(safe-area-inset-left,0px);border-right-width:env(safe-area-inset-right,0px)}
 
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:16px;text-align:center}
@@ -220,7 +225,7 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
 @keyframes pop{from{transform:translate(-50%,-50%) scale(2.2);opacity:0}to{transform:translate(-50%,-50%);opacity:1}}
 
 /* ---------- HUD ---------- */
-#hud{position:fixed;inset:0;pointer-events:none;font-family:var(--font-display)}
+#hud{position:fixed;inset:0;left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);pointer-events:none;font-family:var(--font-display)}
 #hud[hidden]{display:none}
 .score{position:absolute;top:14px;right:20px;text-align:right;font-weight:700;line-height:1;
   font-size:clamp(20px,2.6vw,34px);letter-spacing:.06em;font-variant-numeric:tabular-nums;
@@ -1060,7 +1065,11 @@ function resize(){
 }
 /* Looked at on every frame: an iPhone may announce a turn before the screen has its new size, or not at all when the game opens from the Home Screen, and everything drawn would stay in the old place.
    On the lost page the picture follows its box, wherever the text around it puts it */
+const APP=navigator.standalone===true; let gap=0;      /* only an iPhone or iPad says this, and only for a page opened from its Home Screen */
+function fitScreen(){ if(!APP) return; const D=document.documentElement, a=Math.max(screen.width,screen.height), b=Math.min(screen.width,screen.height), g=(D.clientWidth>D.clientHeight?b:a)-D.clientHeight, v=g>0&&g<=60?g:0;
+  if(v!==gap){ gap=v; D.style.setProperty('--gap',v+'px'); D.classList.toggle('fit',v>0); } }
 function sizeCheck(){
+  fitScreen();
   if(Math.max(1,cv.clientWidth)!==W||Math.max(1,cv.clientHeight)!==H){ if(scrollX||scrollY) scrollTo(0,0); dispatchEvent(new Event('resize')); }
   else if(S.phase==='intro') measureArt();
 }
