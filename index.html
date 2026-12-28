@@ -845,7 +845,7 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
   </nav>
   <div id="tips">
   <p id="ready">The game is about to start</p>
-  <p id="keys"><span class="kb">Hold <kbd>Space</kbd> to fire the jetpack.<span class="ps">To take a break, press <kbd>Enter</kbd>.</span></span><span class="pad">Hold <kbd data-b="a">A</kbd> to fire the jetpack.<span class="ps">To take a break, press <kbd data-b="s">Start</kbd>.</span></span><span class="tch">Press and hold the screen to fire the jetpack.</span></p>
+  <p id="keys"><span class="kb">Hold <kbd>Space</kbd> to fire the jetpack.<span class="ps">To take a break, press <kbd>Enter</kbd>.</span></span><span class="pad">Hold <kbd data-b="a">A</kbd> to fire the jetpack.<span class="ps">To take a break, press <kbd data-b="s">Start</kbd>.</span></span><span class="tch">Hold the left side of the screen to fire the jetpack.<span class="ps">Tap the right side for a pirouette.</span></span></p>
   </div>
   <div id="count" aria-live="polite"></div>
 </section>
@@ -4744,11 +4744,13 @@ addEventListener('keydown',e=>{
   else if(e.code==='Escape'){ if(!$('panel').hidden) closePanel(); else setPaused(true); }
 });
 addEventListener('keyup',e=>{ if(S.paused&&pauseBtn()) return; if(e.code==='Space'||e.code==='ArrowUp'){ held=false; if(S.phase!=='intro') e.preventDefault(); } });
-cv.addEventListener('pointerdown',e=>{ held=true; e.preventDefault(); });
-addEventListener('pointerup',()=>{ held=false; }); addEventListener('pointercancel',()=>{ held=false; });
+/* on a phone the screen has two halves in flight: held on the left it fires the jetpack, touched on the right it makes her turn. Each finger is followed by itself, so one can turn her while the other flies */
+const FLY=new Set(), finger=e=>TOUCH.matches&&e.pointerType!=='mouse';
+cv.addEventListener('pointerdown',e=>{ e.preventDefault(); if(finger(e)){ if(e.isPrimary) FLY.clear(); if((S.phase==='play'||S.phase==='count')&&e.clientX>W/2){ twirl(); return; } FLY.add(e.pointerId); } held=true; });
+const letGo=e=>{ if(finger(e)){ if(!FLY.delete(e.pointerId)||FLY.size) return; } held=false; };
+addEventListener('pointerup',letGo); addEventListener('pointercancel',letGo);
 /* holding a finger down is how she flies: an iPhone would take it for a text selection and bring up its magnifier. Buttons and the pages that scroll keep their own touch */
 document.addEventListener('touchstart',e=>{ if(e.cancelable&&!(e.target.closest&&e.target.closest('button,a,input,#panel'))) e.preventDefault(); },{passive:false});
-addEventListener('pointercancel',()=>{ held=false; });
 addEventListener('blur',()=>{ held=false; });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ held=false; jetSound(0); setPaused(true); } try{ if(AU.ctx){ if(document.hidden) AU.ctx.suspend(); else if(!S.paused||MUS.n) AU.ctx.resume(); } }catch(e){} });   /* leaving the tab pauses the flight */
 $('btn-pause').addEventListener('click',()=>setPaused(!S.paused));
