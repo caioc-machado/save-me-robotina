@@ -445,6 +445,12 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
 @keyframes svWon{from{transform:scale(1.06)}}
 /* while the astronaut's pictures are still loading, the entrance stands still */
 #rescue.wait *,#rescue.wait *::before,#rescue.wait *::after{animation-play-state:paused!important}
+/* things that drift past right in front of the glass, over everything on this screen: gummy stars, hearts and soft lights, big and out of focus. They never take a tap */
+.sv-front{position:absolute;inset:0;z-index:6;overflow:hidden;pointer-events:none;animation:svInfo .8s .9s both}
+.sv-front canvas{position:absolute;left:var(--x);bottom:0;width:var(--w);height:var(--w);margin-left:calc(var(--w)*-.5);opacity:0;animation:svPass var(--t) var(--d) linear infinite}
+@keyframes svPass{0%{opacity:0;transform:translate3d(0,100%,0) rotate(var(--r))}12%{opacity:var(--o)}50%{transform:translate3d(var(--sx),calc(50% - 50vh),0) rotate(calc(var(--r) + 40deg))}88%{opacity:var(--o)}100%{opacity:0;transform:translate3d(0,-100vh,0) rotate(calc(var(--r) + 80deg))}}
+/* every digit of a carried power gets the same room, so the icons beside it stay put while it counts down (in this lettering a 1 is narrower than a 0) */
+.pwc b i{display:inline-block;width:.69em;text-align:center;font-style:normal}
 /* the rescue plays in order: the astronaut flies in, the visor opens and the name comes with it, and only then the reward reel shows up and spins */
 .rs-info>h2{animation:svInfo .55s 1.95s both}
 .rs-info>.quote{animation:svInfo .55s 2.3s both}
@@ -534,7 +540,7 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
   .reel-desc,.reel-desc.two{width:270px;min-height:44px;font-size:12.5px;margin-top:8px} .reel-desc b{font-size:15px;margin-bottom:5px} .reel-desc em{font-size:12.5px;margin-top:5px}
   #btn-sv{height:40px;min-width:150px;font-size:14px}
 }
-@media (prefers-reduced-motion:reduce){.sv-rb,.sv-rb canvas,#rescue.out .sv-rb,.sv-fig,.sv-fig>div,.sv-fig .pt,.reel.won::after,.sv-burst,#rescue::before,#rescue::after,#pick::before,#pick::after,.card,#rescue.out,#rescue.out *,#rescue.out .sv-stage::after,.reel.party{animation:none}.sv-fig .vz{display:none!important}}
+@media (prefers-reduced-motion:reduce){.sv-front,.sv-rb,.sv-rb canvas,#rescue.out .sv-rb,.sv-fig,.sv-fig>div,.sv-fig .pt,.reel.won::after,.sv-burst,#rescue::before,#rescue::after,#pick::before,#pick::after,.card,#rescue.out,#rescue.out *,#rescue.out .sv-stage::after,.reel.party{animation:none}.sv-fig .vz{display:none!important}}
 /* choosing a power: the same game backdrop as the rescue, and the powers dealt as cards in their own colour, with a thick lower edge like something you can press */
 #pick{z-index:4;overflow:hidden;
   background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),radial-gradient(90% 80% at 50% 46%,rgba(28,46,134,.88),rgba(10,9,40,.94) 60%,rgba(2,4,14,.97))}
@@ -917,6 +923,7 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
 </section>
 
 <section id="rescue" class="screen" hidden>
+  <div class="sv-front" id="sv-front" aria-hidden="true"></div>
   <div class="sv-stage"><div class="sv-burst"></div><div class="sv-rb" id="sv-rb"><canvas id="sv-rbc" width="2" height="2"></canvas></div><div class="sv-fig" id="sv-fig"><div><img id="sv-img" alt=""><img class="pt p-al" alt=""><img class="pt p-ar" alt=""><img class="pt p-ll" alt=""><img class="pt p-lr" alt=""><img class="hm" alt=""><div class="vz"><div class="vh vt"><img class="cl" alt=""></div><div class="vh vb"><img class="cl" alt=""></div></div></div></div></div>
   <div class="rs-info">
   <h2><span class="sv-you">You saved</span><span class="sv-who" id="sv-name"></span></h2>
@@ -2827,7 +2834,7 @@ function hud(){ embHud();
   /* the powers being carried, next to the hearts: each one as its icon and how many (or how many seconds) are left */
   { const n=medals(), b=$('run-medal'); b.hidden=n<1; $('medal-n').textContent=n; b.setAttribute('aria-label','100-level medals won in this run: '+n); }
   { const n=S.runSaved||0, b=$('run-astro'); $('run-n').textContent=n; b.classList.toggle('off',n<1); b.setAttribute('aria-label','Astronauts saved in this run: '+n); }
-  { const p=S.pw, chip=(id,n,sec)=>{ const P=POWERS.find(q=>q.id===id)||{name:id,col:'#8fd0fb'}; return '<span class="pwc'+(n<1?' off':sec&&n<=5?' low':'')+'" style="--c:'+P.col+'" role="img" aria-label="'+P.name+': '+n+(sec?' seconds':'')+'" title="'+P.name+'">'+PIX(PXI[id])+'<b>'+n+(sec?'<small>s</small>':'')+'</b></span>'; };
+  { const p=S.pw, chip=(id,n,sec)=>{ const P=POWERS.find(q=>q.id===id)||{name:id,col:'#8fd0fb'}; return '<span class="pwc'+(n<1?' off':sec&&n<=5?' low':'')+'" style="--c:'+P.col+'" role="img" aria-label="'+P.name+': '+n+(sec?' seconds':'')+'" title="'+P.name+'">'+PIX(PXI[id])+'<b>'+String(sec&&n<10?'0'+n:n).replace(/\d/g,'<i>$&</i>')+(sec?'<small>s</small>':'')+'</b></span>'; };
     let h='', q=''; for(const [k,n] of [['magnet',p.magnet],['ninja',S.ninja],['bolt',S.bolts]]){ if(n>0) S.had[k]=true; if(S.had[k]) h+=chip(k,n||0); } for(const k of ['slow','tiny','wide','ghost']){ if(S[k]>0) S.had[k]=true; if(S.had[k]) q+=chip(k,Math.ceil(S[k]),1); }
     h=(h&&'<div class="pwr">'+h+'</div>')+(q&&'<div class="pwr">'+q+'</div>');
     const e=$('pw'); if(e._h!==h){ e._h=h; e.innerHTML=h; } divW(); }
@@ -3259,7 +3266,14 @@ function svFly(fig,from){
     if(!ready()&&performance.now()-t0<4000){ requestAnimationFrame(wait); return; }
     R.classList.remove('wait'); go(); if(S.spin&&!S.spin.done&&!S.spin.t) S.spin.wait+=(performance.now()-t0)/1000; })();
 }
-function openSaved(a,from){
+/* the foreground of that screen, made once. Each thing is painted tiny and shown large, which is what blurs it: x across the screen in %, size in % of its height, seconds to cross it, how solid, kind. The gummies come as sheets of six turning poses a row; one of the first three is used.
+   The big ones keep to the edges and the ones over the astronaut and the words are small and fast, so nothing stays covered */
+const SVFRONT=[[1,44,9,.85,'star'],[98,50,10.5,.8,'heart'],[14,17,6.5,.9,'heart'],[91,18,7,.9,'star'],[31,11,5.4,.85,'star'],[44,15,6.2,.5,'#8fd0fb'],[80,24,8,.28,'#ffd27a'],[7,28,8.4,.5,'#9a6bff'],[95,13,5.6,.85,'heart'],[23,20,7.6,.35,'#ff9ad0'],[38,9,4.8,.85,'heart']];
+function svFront(){ const box=$('sv-front'); if(reduce||box.childElementCount) return;
+  SVFRONT.forEach((f,i)=>{ const e=document.createElement('canvas'), N=96, c=e.getContext('2d'); e.width=e.height=N; e.style.cssText='--x:'+f[0]+'%;--w:'+f[1]+'vh;--t:'+f[2]+'s;--d:'+(-f[2]*((i*.618+.1)%1)).toFixed(2)+'s;--o:'+f[3]+';--r:'+(i*53%60-30)+'deg;--sx:'+(i%2?-4:4)+'vh'; box.appendChild(e);
+    if(f[4][0]==='#'){ const g=c.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2); g.addColorStop(0,f[4]); g.addColorStop(.55,f[4]+'b0'); g.addColorStop(.8,f[4]+'50'); g.addColorStop(1,f[4]+'00'); c.fillStyle=g; c.fillRect(0,0,N,N); return; }
+    const im=new Image(); im.onload=()=>{ const n=f[1]>40?22:34, w=im.width/6, m=mk(n,n), y=m.getContext('2d'), z=N*.84, p=(N-z)/2, d=N/n*.55; y.imageSmoothingQuality='high'; y.drawImage(im,(i%3)*w,0,w,w,0,0,n,n); c.imageSmoothingQuality='high'; for(let q=0;q<9;q++){ c.globalAlpha=1/(q+1); c.drawImage(m,p+(q%3-1)*d,p+((q/3|0)-1)*d,z,z); } }; im.src='assets/bg-sweet-'+f[4]+'.webp'; }); }
+function openSaved(a,from){ svFront();
   setPhase('saved'); jetSound(0); $('title').hidden=true; $('count').textContent=''; $('warn').classList.remove('on');
   { const fig=$('sv-fig'), ims=fig.querySelectorAll('img'), small=astroSrc(a), base=small.replace(/\.webp$/,''), set=(b,h,c)=>ims.forEach((im,i)=>{ im.src=i<5?b:i<6?h:c; });      /* body, head and closed helmet are separate pictures (the closed one twice, for the two halves of the glass); the small whole one if there are none */
     const hm=ASTRO_HM[ASTROS.indexOf(a)], lay=!!(a.img&&hm); fig.classList.toggle('limbs',lay); if(hm) ['--hx','--hy','--rx','--ry','--vx','--vy','--vrx','--vry'].forEach((v,i)=>fig.style.setProperty(v,hm[i]+'%')); ims[0].onerror=()=>{ ims[0].onerror=null; fig.classList.remove('limbs'); set(small,small,small); }; if(lay) set(base+'-b.webp',base+'-h.webp',base+'-c.webp'); else set(small,small,small); }
@@ -4260,7 +4274,7 @@ function hullTick(o,dt,P){
     case 'press': { const was=o.k, r=hullReach(o); o.k=r; o.y=hullEdge(o.s)-o.s*(r-30); if(was!=null&&was<o.max-1&&r>=o.max-1&&near){ burst(.16,'lowpass',500,60,.32); tone(70,.16,'triangle',.14,-25); S.shake=Math.max(S.shake,reduce?0:2.5);
       for(let i=0;i<8;i++) addPart(o.x+rand(-o.w/2,o.w/2),hullEdge(o.s)-o.s*r,rand(-160,60)-S.speed*.4,-o.s*rand(0,60),rand(.2,.45),5,14,GLOW.white,.35,true); } break; }
     case 'steam': { const u=o.t%STEAM.per, was=o.on; o.on=u<STEAM.on; o.tele=!o.on&&u>STEAM.per-STEAM.tele; o.k=o.on?Math.min(1,u*7)*(1-smooth(STEAM.on-.14,STEAM.on,u)*.5):0; if(o.on&&!was&&near) burst(.5,'highpass',2600,1500,.1); o.y=hullEdge(o.s)-o.s*o.max*.5;
-      if(near&&(o.on||o.tele&&Math.random()<.3)&&Math.random()<dt*70) addPart(o.x+rand(-8,8),hullEdge(o.s)-o.s*18,rand(-30,30)-S.speed,-o.s*rand(300,520)*(o.on?1:.35),rand(.3,.5),10,34,GLOW.white,.3,false); break; }
+      if(near&&(o.on||o.tele&&Math.random()<.3)&&Math.random()<dt*70) addPart(o.x+rand(-8,8),hullEdge(o.s)-o.s*(S.hull.whale?18:52),rand(-30,30)-S.speed,-o.s*rand(300,520)*(o.on?1:.35),rand(.3,.5),10,34,GLOW.white,.3,false); break; }
     case 'drone': o.y=S.hull.cy+Math.sin(o.t*o.sp+o.ph)*o.am; break;
     case 'pillar': o.y=hullEdge(o.s)-o.s*(o.len-40); break;
   }
@@ -4350,6 +4364,10 @@ function drawHullFore(c){ const h=S.hull; if(h&&h.whale) return drawWhaleFore(c,
     const a=Math.max(x0-post,-5), b=Math.min(x1+post,WW+5); if(b<=a) continue; c.save(); c.beginPath(); c.rect(a,y-5,b-a,H1+10); c.clip(); for(let x=x0-w+Math.max(0,Math.floor(-x0/w))*w;x<b;x+=w) if(x+w>a) c.drawImage(im,x,y,w+.6,H1); c.restore(); }
   c.restore(); }
 /* the painted machines. Each one is drawn standing on the floor, y going up as minus; on the ceiling it is mirrored */
+const NOZZLE=[151,26,57,12.5];
+/* the jet with its foot narrowed softly, so that it fits the mouth and opens little by little */
+const jetTile=st=>hullTile('st-jet',159,400,(x,w,h)=>{ const m=mk(80,200), y=m.getContext('2d'); y.scale(80/w,200/h); y.fillStyle='#000'; for(let i=0;i<14;i++){ const e=i*1.6; y.globalAlpha=.16; y.beginPath(); y.moveTo(w*.476-11-e,h); y.lineTo(w*.476-13-e,h-34); y.bezierCurveTo(w*.476-15-e,h-62,w*.476-46-e,h-92,-30-e,h-150); y.lineTo(-30,-10); y.lineTo(w+30,-10); y.lineTo(w+30+e,h-150); y.bezierCurveTo(w*.476+46+e,h-92,w*.476+15+e,h-62,w*.476+13+e,h-34); y.lineTo(w*.476+11+e,h); y.fill(); }
+  x.drawImage(st,0,0,w,h); x.globalCompositeOperation='destination-in'; x.imageSmoothingQuality='high'; x.drawImage(m,0,0,w,h); });
 const MART={pillar:'pillar',gate:'door',press:'press',steam:'valve',drone:'drone'};
 function machineArt(c,o,t,e,s){
   const im=BGP['ship-'+MART[o.type]]; c.imageSmoothingQuality='high';
@@ -4358,9 +4376,12 @@ function machineArt(c,o,t,e,s){
   if(o.type==='gate'){ const m=gateMid(o); for(const q of [-1,1]){ const y=hullEdge(q); c.save(); c.translate(o.x,y); c.scale(1,q); c.translate(0,6); post(o.w,Math.abs(y-(m+q*o.g/2))+6); c.restore(); } return true; }
   if(o.type==='press'){ const r=hullReach(o), wn=pressWarn(o), j=wn?Math.sin(t*90)*2.5:0, w=o.w+8, h=w*im.height/im.width, rod=BGP['ship-rod']; c.translate(o.x+j,e); c.scale(1,s); if(rod&&r>h-10) c.drawImage(rod,-11,-(r-h+10),22,r-h+40); c.drawImage(im,-w/2,-r,w,h);
     if(wn){ c.globalCompositeOperation='lighter'; c.globalAlpha=.35+.3*Math.sin(t*40); c.drawImage(GLOW.orange,-w*.6,-r-20,w*1.2,h+40); } return true; }
-  if(o.type==='steam'){ const st=BGP['ship-steam'], w=74, h=w*im.height/im.width; c.translate(o.x,e); c.scale(1,s);
-    if(o.k>0&&st){ const l=(o.max-h+26)*o.k, sw=l*st.width/st.height; for(let i=0;i<2;i++){ const f=((t*3+i*.5)%1), a=Math.min(1,o.k*1.2)*(1-Math.abs(f*2-1)); c.save(); c.scale((Math.floor(t*3+i*.5)%2?-1:1)*(1+.06*Math.sin(t*23+i)),1); c.globalAlpha=.35+.65*a; c.drawImage(st,-sw/2,-h+8-l*(.96+.06*f),sw,l*(.96+.06*f)); c.restore(); } }
-    c.drawImage(im,-w/2,-h+4,w,h); if(o.tele||o.on){ c.globalCompositeOperation='lighter'; c.globalAlpha=o.on?.5:.35+.35*Math.sin(t*30); c.drawImage(GLOW.red,-26,-h-20,52,46); } return true; }
+  /* the steam comes out of the mouth of the nozzle: the valve is painted first and the steam over it, cut along the front rim of the hole (NOZZLE: its middle and half its size, in the pixels of the picture), so that rim stays in front of it */
+  if(o.type==='steam'){ const st=BGP['ship-steam'], w=74, h=w*im.height/im.width, q=w/im.width, my=-h+4+NOZZLE[1]*q, rx=NOZZLE[2]*q, ry=NOZZLE[3]*q, mx=(NOZZLE[0]-im.width/2)*q; c.translate(o.x,e); c.scale(1,s); c.drawImage(im,-w/2,-h+4,w,h);
+    if(o.k>0&&st){ const l=(o.max-h+26)*o.k, H1=l+18, sw=l*st.width/st.height, jet=jetTile(st); c.save(); c.beginPath(); c.ellipse(mx,my,rx,ry,0,0,Math.PI); c.lineTo(mx-rx-120,my); c.lineTo(mx-rx-120,my-l-80); c.lineTo(mx+rx+120,my-l-80); c.lineTo(mx+rx+120,my); c.closePath(); c.clip();
+      c.globalAlpha=.8*Math.min(1,o.k*1.4); c.drawImage(tinted('dot','226,234,250'),mx-rx*1.25,my-ry*3.4,rx*2.5,ry*6.8);      /* the hole itself is full of it */
+      for(let i=0;i<2;i++){ const f=((t*3+i*.5)%1), a=Math.min(1,o.k*1.2)*(1-Math.abs(f*2-1)); c.save(); c.translate(mx,0); c.scale((Math.floor(t*3+i*.5)%2?-1:1)*(1+.06*Math.sin(t*23+i)),1); c.globalAlpha=.35+.65*a; const L=H1*(.96+.06*f); c.drawImage(jet,-sw*.476,my+18-L,sw,L); c.restore(); } c.restore(); }
+    if(o.tele||o.on){ c.globalCompositeOperation='lighter'; c.globalAlpha=o.on?.3:.35+.35*Math.sin(t*30); c.drawImage(GLOW.red,-26,-h-20,52,46); } return true; }
   if(o.type==='drone'){ const w=114, h=w*im.height/im.width; c.translate(o.x,o.y+Math.sin(t*5)*2); c.rotate(Math.cos(o.t*o.sp+o.ph)*.12); c.drawImage(im,-w*.484,-h*.634,w,h); return true; }
   return false;
 }
