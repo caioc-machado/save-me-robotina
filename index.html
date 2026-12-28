@@ -2242,7 +2242,7 @@ function resetRun(){ S.eased=EASE.n>=EASE.after; S.inter=null; S.interV=0; S.int
 function titleSpot(){ return W/H>1.15?{x:W*(onPhone()?.285:.31),y:H*.6,s:1.3*K/(onPhone()?PHONE.zoom:1)}:{x:W/2,y:H*.4,s:K}; }
 /* once every 15 seconds on the start screen she takes off: a dip, up and out over the top of the screen, and a moment later she comes back from deep in the sky, a dot that grows until she is in her place again, giggling on the way, and waves.
    The clock stands still while something else is going on (a page open, a prize, a change of outfit, a tickle). S.trip.t: seconds since the dip; far: where in the sky she comes from */
-const TRIP={every:15,dip:.38,up:1.3,near:4.4,away:.9,back:2.5,laugh:1,far:.022,at:[.05,.2]};
+const TRIP={every:15,dip:.38,up:1.3,near:4.4,away:.9,back:2.5,laugh:1,far:.022,at:[.05,.42]};
 function tripTick(dt,sp){
   let q=S.trip; if(!q){ if(reduce||S.morph||S.shy||S.rise&&S.pt<.8||UN||!$('panel').hidden||RB.skin!==SAVE.skin) return; if((S.tripIn-=dt)>0) return; q=S.trip={t:0,go:false,home:false}; S.tripIn=TRIP.every; }
   q.t+=dt; S.tripIn-=dt; hero.sq=null; let k=q.t; const y0=hero.sy;
@@ -2256,6 +2256,12 @@ function tripTick(dt,sp){
   if(k<TRIP.back){ const u=k/TRIP.back, e=1-Math.pow(1-u,2.2), g=TRIP.far/(1-e*(1-TRIP.far)), n=Math.sin(u*Math.PI);      /* the size of something that comes closer at a steady pace, easing in at the end; the way across the screen goes with the size, as it would for a real distance */
     hero.ss=sp.s*g; hero.sx=lerp(W*TRIP.at[0],sp.x,Math.pow(g,.5)); hero.sy=lerp(H*TRIP.at[1],y0,Math.pow(g,.62))-n*H*.05; hero.rot=lerp(.42,hero.rot,smooth(.35,1,u))+Math.sin(u*9)*.07*(1-u); hero.thrust=lerp(1,.5,smooth(.6,1,u)); return; }
   S.trip=null; RB.wave=.1; S.chat=S.pt+rand(6,10); }
+/* a little star lights up far away, exactly where she is about to come from: it swells, she comes out of it, and it goes out */
+const STARLET={before:.6,after:.45};
+function drawStarlet(c){ const q=S.trip; if(S.phase!=='title'||!q) return; const k=q.t-TRIP.dip-TRIP.up-TRIP.away; if(k<-STARLET.before||k>STARLET.after) return;
+  if(!q.star){ q.star=true; tone(1568,.3,'triangle',.045,520); }
+  const sp=titleSpot(), v=k<0?Math.pow(1+k/STARLET.before,1.5):1-k/STARLET.after, x=k<0?lerp(W*TRIP.at[0],sp.x,Math.pow(TRIP.far,.5)):hero.sx, y=k<0?lerp(H*TRIP.at[1],sp.y,Math.pow(TRIP.far,.62)):hero.sy, R=clamp(H*.036,15,30)*v*(1+.12*Math.sin(S.t*26)); if(R<.4) return;
+  c.save(); c.globalCompositeOperation='lighter'; c.globalAlpha=.75*v; c.drawImage(GLOW.cyan,x-R*1.7,y-R*1.7,R*3.4,R*3.4); c.globalAlpha=1; c.fillStyle='#fff'; c.translate(x,y); c.rotate(k*.9); sparkle(c,0,0,R); c.rotate(Math.PI/4); c.globalAlpha=.7; sparkle(c,0,0,R*.45); c.restore(); }
 /* while she comes at the glass she is painted on a sheet of her own (#fly) that lies over the menu. It exists only for that second, and lets every click through */
 let GLASS=null;
 function flyOver(){ const on=S.phase==='title'&&S.trip&&S.trip.over; if(!on){ if(GLASS){ GLASS.remove(); GLASS.width=GLASS.height=0; GLASS=null; } return false; }
@@ -4783,7 +4789,7 @@ function render(){
   view(c,ox,oy);
   drawParts(c,true); drawHullFore(c); drawHoops(c,true); superNear(c);
   c.setTransform(DPR,0,0,DPR,0,0);
-  drawFront(c,t); if(own>0){ c.save(); c.globalAlpha=own; if(own===1) drawMorph(c); if(!over) drawHero(c); if(own===1){ drawPage(c); drawMorph(c,true); } c.restore(); c.setTransform(DPR,0,0,DPR,0,0); c.globalAlpha=1; } drawDark(c,t); drawLens(c,t); bloom(c); drawGulp(c); drawWord(c,t); drawEmbFly(c);
+  drawFront(c,t); if(own>0){ c.save(); c.globalAlpha=own; if(own===1) drawMorph(c); if(!over) drawHero(c); drawStarlet(c); if(own===1){ drawPage(c); drawMorph(c,true); } c.restore(); c.setTransform(DPR,0,0,DPR,0,0); c.globalAlpha=1; } drawDark(c,t); drawLens(c,t); bloom(c); drawGulp(c); drawWord(c,t); drawEmbFly(c);
   if(was) [hero.sx,hero.sy,hero.ss]=was;
   /* the corners fall into the dark of the zone's own colour */
   let vr=0,vg=0,vb=0; for(const m of zoneMix()){ const z=(ZONES[m[0]].air||'0,0,255').split(','); vr+=z[0]*m[1]*.05; vg+=z[1]*m[1]*.035; vb+=z[2]*m[1]*.06; }
