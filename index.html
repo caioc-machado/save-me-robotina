@@ -1078,12 +1078,21 @@ function setZoom(z){ ZOOM=z; K=K0*z; WW=W/K; WH=H/K; }
 /* the camera pulls back from the middle of the screen: everything in the world keeps its place and the view grows around it */
 /* the wide view: the camera pulls back and comes back in the same slow, soft way, so that there is time to get used to it. S.zu: how far along the move is; S.zd: where it is going */
 const ZOUT=.8, ZBACK=3.2;
+/* from a to b in T seconds, starting at speed v and coming to rest: u is how much of the time has gone by */
+const glide=(a,b,v,T,u)=>a+v*T*u*(1+u*u*(-6+u*(8-3*u)))+(b-a)*u*u*u*(10+u*(6*u-15));
+/* Pocket size: she shrinks and grows slowly, the same way as the camera, and only grows back once the camera is still: two things of the same kind never end on top of each other. S.tu: how far along; S.td: the size she is going to */
+const TINY={k:.58,in:1.4,out:2};
+function tinyRun(dt){
+  const to=S.tiny>0?TINY.k:1; if(S.tu==null&&S.tinyK===to) return;
+  if(S.tu==null||S.td!==to){ const turn=S.tu!=null; if(!turn&&to===1&&S.zu!=null) return; S.tu=0; S.ta=S.tinyK; S.td=to; S.tw=turn?S.tv:0; }
+  const T=to<1?TINY.in:TINY.out, was=S.tinyK; S.tu=Math.min(1,S.tu+dt/T); S.tinyK=S.tu>=1?to:clamp(glide(S.ta,to,S.tw,T,S.tu),TINY.k,1); S.tv=(S.tinyK-was)/Math.max(dt,.001); if(S.tu>=1) S.tu=null;
+}
 function zoomRun(dt,play,still){
   const zt=S.wide>0&&(play||still)?ZOUT:1; if(Math.abs(ZOOM-zt)<=.0004){ S.zu=null; return; }
   if(still) return;      /* choosing a power or saving someone: the camera waits for the flight to go on */
-  if(play){ if(S.zu!=null&&S.zd!==zt) S.zu=null;
-    if(S.zu==null){ if(zt<1&&inTurn()) return; S.zu=0; S.z0=ZOOM; S.zd=zt; }
-    S.zu=Math.min(1,S.zu+dt/ZBACK); const u=S.zu; zoomAbout(u>=1?zt:S.z0+(zt-S.z0)*u*u*u*(u*(6*u-15)+10)); return; }
+  if(play){ const turn=S.zu!=null&&S.zd!==zt;      /* chosen again while the camera was coming back: it slows down and turns, instead of stopping dead */
+    if(S.zu==null||turn){ if(!turn&&zt<1&&inTurn()) return; S.zu=0; S.z0=ZOOM; S.zd=zt; S.zv=turn?S.zn:0; }
+    S.zu=Math.min(1,S.zu+dt/ZBACK); const was=ZOOM; zoomAbout(S.zu>=1?zt:clamp(glide(S.z0,zt,S.zv,ZBACK,S.zu),ZOUT,1)); const v=(ZOOM-was)/Math.max(dt,.001); S.zn=v; return; }
   S.zu=null; zoomAbout(Math.abs(ZOOM-zt)<.002?zt:ZOOM+(zt-ZOOM)*Math.min(1,dt*3));
 }
 /* something is already changing: the scenery, the way in or out of the ship or the whale, a bonus, the intermission, or Robotina coming back in. The wide view lets it finish before it opens, and its seconds do not run meanwhile (camWaits) */
@@ -1631,7 +1640,9 @@ const DRIFT=new WeakMap();
 function drift(c,im,w,h,y,sp){ let q=DRIFT.get(im); if(!q){ q=c.createPattern(im,'repeat'); DRIFT.set(im,q); }      /* a repeating pattern: no line where one copy meets the next */
   q.setTransform(new DOMMatrix([w/im.width,0,0,h/im.height,-((FX.d*K*sp)%w),y])); c.fillStyle=q; c.fillRect(-skyM(W),y,W+skyM(W)*2,h); }
 /* every zone shows its own piece of the nebula: sky = [how much larger, how far along, how far down, mirrored sideways, mirrored up and down] */
-function skies(b){ const im=TEX.nebula; zoneMix().forEach((m,i)=>{ const k=ZONES[m[0]].sky||[1,0,0,0,0], h=Math.max(H*k[0],H*(1+2*SKYM)), w=Math.max(H*2,W*.8)*h/H, x=-((FX.d*K*.012+w*k[1])%w), y=-H*SKYM-(h-H*(1+2*SKYM))*k[2]; let q=DRIFT.get(im); if(!q){ q=b.createPattern(im,'repeat'); DRIFT.set(im,q); }
+/* a pattern for each of the two skies of a change: Safari paints twice in a row with the same one as if it had never moved, so on an iPhone the new nebula stood in the place of the old one until the end of the change, and then jumped */
+const SKYP=[];
+function skies(b){ const im=TEX.nebula; zoneMix().forEach((m,i)=>{ const k=ZONES[m[0]].sky||[1,0,0,0,0], h=Math.max(H*k[0],H*(1+2*SKYM)), w=Math.max(H*2,W*.8)*h/H, x=-((FX.d*K*.012+w*k[1])%w), y=-H*SKYM-(h-H*(1+2*SKYM))*k[2]; const q=SKYP[i]||(SKYP[i]=b.createPattern(im,'repeat'));
   q.setTransform(new DOMMatrix([(k[3]?-1:1)*w/im.width,0,0,(k[4]?-1:1)*h/im.height,x,k[4]?y+h:y])); b.globalAlpha=m[1]; b.globalCompositeOperation=i?'lighter':'source-over'; b.fillStyle=q; skyFill(b); }); b.globalAlpha=1; b.globalCompositeOperation='source-over'; }      /* one sky goes out exactly as much as the other comes up: the light never piles up */
 /* sky, nebula, zone colours and suns move so slowly that they are painted on a smaller canvas, once every few frames */
 function backdrop(c,t){
@@ -2284,7 +2295,7 @@ const easeK=()=>(S.eased?1-(S.eased>1?EASE.cut2:EASE.cut)*(1-smooth(EASE.level,E
 function resetRun(){ S.eased=EASE.n>=EASE.more?2:EASE.n>=EASE.after?1:0; S.inter=null; S.interV=0; S.interDue=false; S.hullDark=false; S.hullWhale=false; S.whales=0; S.gulp=null; S.bye=null; S.emb=embDeal(); S.superDue=false; S.super=null; S.bonus=null; S.bonusDue=false; S.hull=null; S.hullDue=false; S.ships=0; S.bonuses=0; S.obstacles=[]; S.parts=[]; S.dist=0; S.score=0; S.nextGap=1100;
   S.level=0; S.zoneHold=0; S.nextLv=lvAt(1); S.lvOff=0; S.freeLv=0; S.lives=0; S.lifeTop=0; hud.xT=0; hud.fT=0; S.core=3; hud.n=0; hud.c=3; hud.dropT=0; S.bolts=0; S.pend=0; S.triple=0; S.jacks=0; S.chain=false; S.pw={magnet:0,heat:0}; S.inv=0; S.picks=null; S.astro=null; S.astroDue=false; S.astroAt=0; S.astroLv=ASTRO_EVERY; S.jack=false; S.jackT=null;
   S.won=[]; S.colorWon=false; S.runSaved=0; S.runA=[]; S.cycle=0; S.back=null; S.dodge=null; S.splat=null; S.fry=null; S.fling=null; S.suck=null; S.end=null; hero.sq=null; S.zaps=[]; S.zapT=0; S.toastT=0; $('toast').classList.remove('on'); $('pick').hidden=true; $('rescue').hidden=true; S.spin=null;
-  S.tiny=0; S.wide=0; S.zu=null; S.ghost=0; S.slow=0; S.slowK=0; S.had={}; S.ninja=0; S.tinyK=1; S.tk=0; S.zone=0; S.zoneFrom=0; S.zoneT=1; S.zoneAge=0; S.driftFrom=0; S.zoneSeen=0; zoneHush();
+  S.tiny=0; S.wide=0; S.zu=null; S.ghost=0; S.slow=0; S.slowK=0; S.had={}; S.ninja=0; S.tinyK=1; S.tu=null; S.tk=0; S.zone=0; S.zoneFrom=0; S.zoneT=1; S.zoneAge=0; S.driftFrom=0; S.zoneSeen=0; zoneHush();
   hero.vy=0; hero.heat=0; segSet($('score'),pad(0)); segSet($('hi-n'),pad(S.best)); hud(); }
 /* the start screen: Robotina to one side on wide screens so the menu has room to grow */
 function titleSpot(){ return W/H>1.15?{x:W*(onPhone()?.22:.31),y:H*.6,s:1.3*K/(onPhone()?PHONE.zoom:1)}:{x:W/2,y:H*.4,s:K}; }
@@ -2326,7 +2337,7 @@ function giggle(){ S.shy={t:0}; RB.wave=Math.max(RB.wave,5); if(RB.clip!=='flutu
 addEventListener('pointerdown',tickle); addEventListener('pointerdown',e=>finFlip(e)); addEventListener('pointermove',e=>{ if(S.phase==='title'||S.phase==='finale') document.documentElement.style.cursor=onHero(e)||finAt(e)?'pointer':''; else if(document.documentElement.style.cursor) document.documentElement.style.cursor=''; });
 function enterTitle(){
   setPhase('title'); S.rise=true; S.inter=null; S.interDue=false; S.emb=null; S.super=null; S.superDue=false; S.bonus=null; S.bonusDue=false; S.gulp=null; S.bye=null; S.hullWhale=false; S.hull=null; S.hullDue=false; S.obstacles=[]; S.parts=[]; S.shards=[]; S.speed=40;
-  S.level=0; S.zoneHold=0; S.zone=0; S.zoneFrom=0; S.zoneT=1; S.zoneAge=0; S.driftFrom=0; S.tiny=0; S.wide=0; S.zu=null; S.ghost=0; S.slow=0; S.slowK=0; S.ninja=0; S.tinyK=1; S.tk=0; S.pw={magnet:0,heat:0};      /* wherever the flight ended, the start screen is always at Home Orbit and without any power left */
+  S.level=0; S.zoneHold=0; S.zone=0; S.zoneFrom=0; S.zoneT=1; S.zoneAge=0; S.driftFrom=0; S.tiny=0; S.wide=0; S.zu=null; S.ghost=0; S.slow=0; S.slowK=0; S.ninja=0; S.tinyK=1; S.tu=null; S.tk=0; S.pw={magnet:0,heat:0};      /* wherever the flight ended, the start screen is always at Home Orbit and without any power left */
   hero.real=1; hero.jet=1; hero.heat=0; hero.vy=0; hero.mood='happy'; hero.thrust=.5;
   $('over').hidden=true; $('hud').hidden=true; $('count').textContent='';
   const t=$('title'); t.hidden=false; t.classList.remove('retry','going','counting'); t.classList.add('menu');
@@ -2899,11 +2910,14 @@ function winMedal(){
   let done=false; const end=()=>{ if(done) return; done=true; e.remove(); land(); };
   e.animate([{transform:at(x0,y0,.2,-40),easing:'cubic-bezier(.2,1.2,.4,1)'},{transform:at(xm,ym,1.25,0),offset:.32},{transform:at(xm,ym,1.15,6),offset:.62,easing:'cubic-bezier(.5,0,.8,.5)'},{transform:at(x1,y1,.5,0)}],{duration:1900}).onfinish=end; setTimeout(end,2300);
 }
+/* pictures are opened before the moment in which they are needed: the first time each one is drawn costs a slow frame on a phone, and the sweets, the ships and the bonus bring many at once */
+function soon(re){ for(const n in BGP) if(re.test(n)&&BGP[n].decode) BGP[n].decode().catch(()=>{}); }
 function levelUp(){
   S.level++; S.nextLv=lvAt(S.level+1)+(S.lvOff||0); const free=S.freeLv>0; if(free) S.freeLv--;
-  if(S.hull) S.zoneHold=(S.zoneHold||0)+1;      /* inside the giant ship or the whale the zone stands still: the levels gained there do not count for it, so she comes out where she went in and still flies through it */
+  if(S.hull||S.bonus||S.super) S.zoneHold=(S.zoneHold||0)+1;      /* inside the giant ship, the whale or a bonus the zone stands still: the levels gained there do not count for it, so she comes out where she went in and still flies through it */
   { let z=zoneOf(S.level-(S.zoneHold||0)); if(z!==S.zone&&S.zoneT<1&&!S.inter&&!S.interDue){ S.zoneHold=(S.zoneHold||0)+1; z=S.zone; }      /* the last change of scenery is still going on, or still waiting for the wide view: this level does not count for the zone either. A second change on top of the first made the sky jump in a single frame */
-    if(z!==S.zone&&!S.inter&&!S.interDue){ S.zoneFrom=S.zone; S.driftFrom=S.zoneAge; S.zone=z; S.zoneT=0; S.zoneAge=0; if(!z) S.interDue=true; else if(hullDraw()) S.hullDue=true; else if(whaleDraw()) S.hullDue=S.hullWhale=true; else if(bonusDraw()) S.bonusDue=true; } }      /* every 2 levels the scenery moves on (the first zone takes 3) */
+    if(z!==S.zone&&!S.inter&&!S.interDue){ S.zoneFrom=S.zone; S.driftFrom=S.zoneAge; S.zone=z; S.zoneT=0; S.zoneAge=0; if(!z) S.interDue=true; else if(hullDraw()) S.hullDue=true; else if(whaleDraw()) S.hullDue=S.hullWhale=true; else if(bonusDraw()) S.bonusDue=true;
+      if(S.zone===ZONES.length-1||S.interDue) soon(/^(sweet|con)-/); if(S.hullDue) soon(S.hullWhale?/^(whale|ship-steam)$/:/^ship-/); if(S.bonusDue) soon(/^gold-/); } }      /* every 2 levels the scenery moves on (the first zone takes 3) */
   hud(); tone(990,.2,'triangle',.12,500); if(S.level%100===0) winMedal();
   if(S.level>=S.astroLv){ S.astroDue=true; S.astroAt=S.score; S.astroLv=S.level+astroGap(S.level); return; }      // someone to save (a beacon brings the next one a level closer)
   if(!free){ S.pend=(S.pend||0)+1; hud(); }      /* no words in the middle of the screen: the level number jumps and the Power up button shows */
@@ -3619,8 +3633,8 @@ const bonusSky=(c,t,k)=>softSky(c,k,x=>bonusPaint(x,t,1));
 function bonusPaint(c,t,k){
   c.save(); c.globalAlpha=k;
   /* two sheets of the bright nebula at different speeds: a wide one behind, and a larger one that lets its light through */
-  const im=TEX.bneb; let q=TEX.bnebP; if(!q) q=TEX.bnebP=c.createPattern(im,'repeat'); const sheet=(z,sp,dy)=>{ const h=H*z, w=Math.max(h*1.25,W*.95*z); q.setTransform(new DOMMatrix([w/im.width,0,0,h/im.height,-((S.scroll*K*sp)%w),-(h-H)*dy])); c.fillStyle=q; c.fillRect(0,0,W,H); };
-  sheet(1.15,.09,.5); if(FX.v>0){ c.globalCompositeOperation='screen'; c.globalAlpha=k*.26*lightA(); sheet(2.1,.2,.3); c.globalCompositeOperation='source-over'; }
+  const im=TEX.bneb, P=TEX.bnebP||(TEX.bnebP=[0,1].map(()=>c.createPattern(im,'repeat'))); const sheet=(q,z,sp,dy)=>{ const h=H*z, w=Math.max(h*1.25,W*.95*z); q.setTransform(new DOMMatrix([w/im.width,0,0,h/im.height,-((S.scroll*K*sp)%w),-(h-H)*dy])); c.fillStyle=q; c.fillRect(0,0,W,H); };
+  sheet(P[0],1.15,.09,.5); if(FX.v>0){ c.globalCompositeOperation='screen'; c.globalAlpha=k*.26*lightA(); sheet(P[1],2.1,.2,.3); c.globalCompositeOperation='source-over'; }
   /* wide soft beams of light turning slowly behind it all */
   if(FX.v>0){ let y=TEX.brays; if(!y){ y=TEX.brays=mk(512,512); const x=y.getContext('2d'); for(let i=0;i<18;i++){ const a=i/18*6.283; x.fillStyle='#fff'; x.beginPath(); x.moveTo(256,256); x.arc(256,256,256,a,a+.19); x.fill(); } x.globalCompositeOperation='destination-in'; const g=x.createRadialGradient(256,256,10,256,256,256); g.addColorStop(0,'rgba(0,0,0,.9)'); g.addColorStop(.7,'rgba(0,0,0,.4)'); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(0,0,512,512); }
     const q=Math.hypot(W,H)*1.15; c.save(); c.globalCompositeOperation='soft-light'; c.globalAlpha=k*.3*lightA(); c.translate(W*.72,-H*.12); c.rotate(reduce?0:t*.05); c.drawImage(y,-q,-q,q*2,q*2); c.restore(); }
@@ -3657,6 +3671,8 @@ function blockInit(){ if(BLOCK.gl||BLOCK.off) return BLOCK.gl; const cv=mk(BLOCK
   BLOCK.n=D.length/7; BLOCK.cv=cv; for(const q of ['r','grow','ink','vio']) BLOCK['u_'+q]=gl.getUniformLocation(pr,q); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.clearColor(0,0,0,0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   cv.addEventListener('webglcontextlost',()=>{ BLOCK.off=true; BLOCK.gl=null; }); return BLOCK.gl=gl; }
 const blockArt=ch=>BGP[ch[0]==='#'?'emb-'+ch[1]:'gold-'+(ch==='★'?'star':ch)];      /* '#0' to '#3': the four emblems */
+/* the 3D drawings are prepared while the page opens: the first use took a quarter of a second in the middle of the flight */
+function glWarm(){ try{ const c=mk(2,2).getContext('2d'), gl=blockInit(); if(gl){ gl.viewport(0,0,BLOCK.N,BLOCK.N); gl.drawArrays(gl.TRIANGLES,0,BLOCK.n); c.drawImage(BLOCK.cv,0,0,2,2); } superWarm(); }catch(e){} }
 function blockPic(ch,yaw,pitch,roll){ const vio=ch[0]==='#', im=vio?blockArt(ch):coinPic(ch), gl=blockInit(); if(!gl) return im; let q=BLOCK.tex[ch]; if(!q||q.im!==im){ const t=q?q.t:gl.createTexture(), v=mk(256,256), x=v.getContext('2d'); x.imageSmoothingQuality='high'; x.fillStyle=vio?'#4a35e8':'#e79a14'; x.fillRect(0,0,256,256); x.drawImage(blockArt(ch)||im,0,0,256,256);
     gl.bindTexture(gl.TEXTURE_2D,t); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,v); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); q=BLOCK.tex[ch]={t,im}; }
   gl.bindTexture(gl.TEXTURE_2D,q.t); gl.uniform1f(BLOCK.u_vio,vio?1:0); const a=Math.cos(yaw), b=Math.sin(yaw), c=Math.cos(pitch), d=Math.sin(pitch), e=Math.cos(roll), f=Math.sin(roll);
@@ -3784,7 +3800,7 @@ function embHud(){ const e=S.emb, b=$('emb'); if(!e||!e.got.some(v=>v)){ b.hidde
     b.firstChild.insertAdjacentHTML('afterbegin','<defs><linearGradient id="emb-neon" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="15">'+C.map((q,i)=>[i,i+1].map(k=>'<stop offset="'+k/4+'" stop-color="'+q+'"/>').join('')).join('')+'</linearGradient></defs>'); }
   [...b.children].forEach((v,i)=>{ const on=e.got[i]>1; v.classList.toggle('on',on); v.setAttribute('aria-label',EMB.names[i]+' emblem: '+(on?'collected':'missing')); if(e.pop===i&&!reduce){ v.classList.remove('new'); void v.offsetWidth; v.classList.add('new'); } }); e.pop=null; }
 /* the fourth one: the way into the super bonus zone is open */
-function superWon(){ fanfare(); S.superDue=true; }
+function superWon(){ soon(/^(sweet|con)-/); fanfare(); S.superDue=true; }
 
 /* ---------- super bonus zone ----------
    the prize for the four emblems: 20 seconds in a neon tunnel with nothing to dodge. A trail of crystals to follow, and hearts (a life), flowers (points) and stars (a quarter of the level bar) raining across it.
@@ -4043,7 +4059,7 @@ function flyLimits(){
   const d=hero.x<h.x0?h.x0-hero.x:hero.x>h.x1?hero.x-h.x1:0, k=1-smooth(30,360,d), q=44*(.45+.55*(S.tinyK||1));
   return [lerp(a,Math.max(a,hullEdge(-1)+q),k),lerp(b,Math.min(b,hullEdge(1)-q),k)];
 }
-function hullStart(){
+function hullStart(){ if(!S.hullWhale) soon(/^ship-/);
   if(S.hullWhale){ whaleStart(); return; }
   const base=WH*ZOOM, hh=Math.min(300,base/2-58), x0=WW+S.speed*HULL.calm+320;
   S.hullDue=false; S.ships=(S.ships||0)+1; S.nextGap=160;
@@ -4121,7 +4137,7 @@ function interRun(dt){      // true: nothing else may appear
   let b=S.inter;
   if(!b){ if(!S.interDue||camWide()||S.hull||S.super||S.bonus||S.astro||S.back!=null) return false;
     if(S.obstacles.some(o=>o.x>-120)||S.emb&&S.emb.it) return true;      /* first the last obstacles go by */
-    S.interDue=false; b=S.inter={k:0,t:0,items:[],n:0,all:0,out:false}; let x=WW/INTER.zoom+90, i=0;
+    S.interDue=false; soon(/^(sweet|con)-/); b=S.inter={k:0,t:0,items:[],n:0,all:0,out:false}; let x=WW/INTER.zoom+90, i=0;
     for(const w of INTER.waves){ const L=Math.max(...w.map(q=>q[2])); for(const [lane,k,n] of w) for(let j=0;j<n;j++) b.items.push({k,v:k?0:i%3,dx:x+(j+(L-n)/2)*INTER.step,lane,ph:j*.55}); x+=L*INTER.step+INTER.gap; i++; }
     b.all=b.items.length; [392,523,659,784,1047].forEach((f,q)=>setTimeout(()=>tone(f,.24,'triangle',.1),q*90)); burst(.9,'bandpass',240,1700,.22); voice('yay',.3); }
   b.t+=dt; b.k=clamp(b.k+(b.out?-dt:dt)/INTER.fade,0,1); if(S.zoneT<1&&!camMoves()) S.zoneT=Math.min(1,S.zoneT+dt*.15);      /* the first zone settles in a little sooner than usual, once the camera is still. In 3 s, as it was, it looked like a cut */
@@ -4264,8 +4280,8 @@ const dustPic=()=>hullTile('w-dust',159,400,(x,a,b)=>{ x.drawImage(BGP['ship-ste
 function whaleArt(c,o,t,e,s){
   c.imageSmoothingQuality='high'; const sway=reduce?0:Math.sin(t*1.8+(o.ph||0)), grow=(k,w,l)=>wp(c,k,-w/2,-l,w,l+4);
   if(o.type==='pillar'){ c.translate(o.x,e+s*8); c.transform(1,0,sway*.05,1,0,0); if(o.art==='baleen'){ wp(c,'baleen',-o.len*.4,-8,o.len*.8,o.len+16); return; } c.scale(1,s); if(o.art==='anemone'){ const w=o.len*1.42, q=1+.05*Math.sin(t*3+o.ph); c.scale(1,q); grow('anemone',w,o.len+12); } else grow('coral',o.len*.3,o.len+10); return; }
-  if(o.type==='gate'){ const m=gateMid(o), l0=Math.max(30,m-o.g/2-hullEdge(-1)), l1=Math.max(30,hullEdge(1)-m-o.g/2); c.save(); c.translate(o.x,hullEdge(-1)-8); c.transform(1,0,sway*.03,1,0,0); wp(c,'baleen',-Math.max(66,l0*.42),0,Math.max(132,l0*.84),l0+8); c.restore();
-    c.translate(o.x,hullEdge(1)+8); c.transform(1,0,sway*.04,1,0,0); if(l1<120) grow('anemone',Math.max(120,l1*1.35),l1+8); else grow('coral',Math.max(72,l1*.34),l1+8); return; }
+  if(o.type==='gate'){ const m=gateMid(o), l0=Math.max(30,m-o.g/2-hullEdge(-1)), l1=Math.max(30,hullEdge(1)-m-o.g/2), low=o.low??=l1<120;      /* what grows below is chosen once: near the limit the breath of the whale made it change from flower to coral and back, many times a second while she roars */ c.save(); c.translate(o.x,hullEdge(-1)-8); c.transform(1,0,sway*.03,1,0,0); wp(c,'baleen',-Math.max(66,l0*.42),0,Math.max(132,l0*.84),l0+8); c.restore();
+    c.translate(o.x,hullEdge(1)+8); c.transform(1,0,sway*.04,1,0,0); if(low) grow('anemone',Math.max(120,l1*1.35),l1+8); else grow('coral',Math.max(72,l1*.34),l1+8); return; }
   /* a rock she once swallowed, still hanging from a vine */
   if(o.type==='press'){ const r=hullReach(o), wn=pressWarn(o), j=wn?Math.sin(t*90)*2.5:0, w=128, im=OBP['rock-3'], hh=w*301/320, b=reduce?0:Math.sin(t*1.3+o.ph)*5; c.translate(o.x+j,e); c.lineCap='round'; c.beginPath(); c.moveTo(0,-40); c.quadraticCurveTo(b*3,(r-hh)*.5,0,r-hh+14); for(const q of [[17,'#1f0b4c'],[11,'#8a4fe0'],[4,'#c9a0ff']]){ c.lineWidth=q[0]; c.strokeStyle=q[1]; c.stroke(); }
     c.globalCompositeOperation='lighter'; for(let y=r-hh-14;y>-10;y-=46){ c.globalAlpha=.75; c.drawImage(GLOW.cyan,b*.8-13,y-13,26,26); } c.globalAlpha=1; c.globalCompositeOperation='source-over';
@@ -4768,7 +4784,7 @@ function update(dt){
       hero.x=hero.r0=heroX(); hero.rot+=(.26+hero.vy*.0006-hero.rot)*Math.min(1,dt*5.5); hero.mood=held?'focus':'happy'; hero.pose=POSES.fly;      /* she leans with her speed, but eases into the new angle */
       { const fl=lim[1]; if(hero.y>fl){ hero.y=fl; if(hero.vy>0) hero.vy=0; } hero.heat=0; }      /* nothing burns down there any more: the bottom of the screen just holds her, like the top */
       if(S.tiny>0) S.tiny=Math.max(0,S.tiny-dt); if(S.wide>0&&!camWaits()) S.wide=Math.max(0,S.wide-dt); if(S.ghost>0) S.ghost=Math.max(0,S.ghost-dt);
-      S.tinyK=lerp(S.tinyK||1,S.tiny>0?.58:1,Math.min(1,dt*5));
+      tinyRun(dt);
       { const tk=Math.ceil(S.tiny)+97*Math.ceil(S.wide)+9973*Math.ceil(S.ghost)+1000003*Math.ceil(S.slow); if(tk!==S.tk){ S.tk=tk; hud(); } }      /* the countdowns in the corner tick once a second */
       if(S.zoneT<1&&!zoneHeld()) S.zoneT=Math.min(1,S.zoneT+dt/8); if(!(S.hull&&S.hull.in&&!S.hull.out)) S.zoneAge+=dt; seePlace(); zoneCue(dt);
       $('warn').classList.toggle('on',hero.heat>.25);
@@ -5084,7 +5100,7 @@ function start(d){
   loadSave(); astroDue(); if(!SKINS.some(k=>k.id===SAVE.skin&&k.ready&&isOpen(k.id))) SAVE.skin='azul'; freshDot(); rbLoad('azul'); rbFetch(SAVE.skin); SMOOTH.warm();   /* the old Classic choice now flies as Blue */
   if(d&&d.best&&!fresh) S.best=Math.max(S.best,d.best|0);
   S.earth=Math.random()*2048; S.cloud=Math.random()*2048;
-  resize(); bake(); loadArt(); enterIntro();
+  resize(); bake(); loadArt(); glWarm(); enterIntro();
   turnCheck();
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(measureArt);
   requestAnimationFrame(n=>{ last=n; frame(n); });
