@@ -692,6 +692,16 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
 @keyframes unGlow{50%{opacity:.8;transform:scale(1.06)}}
 @media (min-aspect-ratio:1/1){#unlock{flex-direction:row;--gx:31%;--gy:50%;--al:flex-start}.un-stage{height:min(78vh,48vw)}.un-info{max-width:min(560px,46vw);text-align:left}}
 @media (max-height:480px){#unlock h2{font-size:32px}#unlock .quote{font-size:15px;margin-top:10px}#un-n{margin-top:10px;font-size:12px}#unlock .row{gap:10px;flex-wrap:nowrap;margin-top:16px}#unlock .btn{min-width:0;padding:0 18px;height:44px;font-size:14px}}
+/* a small window that asks before everything is opened, or erased (see LOGO5) */
+#erase{z-index:8;background:rgba(2,6,16,.72)}
+.er-box{box-sizing:border-box;width:min(400px,88vw);padding:24px 24px 26px;border-radius:20px;background:#0c1538;border:3px solid #8fd0fb;box-shadow:0 7px 0 #45668a;animation:erIn .28s cubic-bezier(.2,1.4,.4,1) both}
+.er-box h2{margin:0;font:700 26px/1.05 var(--font-game);letter-spacing:.02em;text-transform:uppercase;color:#ffd27a;text-shadow:.055em .055em 0 #2a2fc0}
+.er-box p{margin:12px 0 0;font:500 14.5px/1.4 var(--font-game);color:#d7e6f3}
+.er-box .row{display:flex;justify-content:center;gap:12px;margin-top:20px} .er-box .row[hidden]{display:none}
+.er-box .btn{min-width:0;flex:1;height:44px;padding:0 18px;font-size:15px}
+#erase.del .er-box{border-color:#ff7a8a;box-shadow:0 7px 0 #7c3850} #erase.del #btn-er-yes{border-color:#ff7a8a;color:#ffb3bd}
+@keyframes erIn{from{opacity:0;transform:scale(.86)}}
+@media (prefers-reduced-motion:reduce){.er-box{animation:none}}
 @media (prefers-reduced-motion:reduce){.un-rays,.un-in,.un-info>*,.un-stage img,.un-stage::before{animation:none}}
 .tile.sel{box-shadow:0 6px 0 #a8731f,0 0 0 4px #ffd27a,0 6px 0 4px #ffd27a}
 .tile.sel small{color:#ffd27a;font-weight:700}
@@ -973,6 +983,17 @@ button.tile:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.55);
     <button id="btn-home" class="btn ghost" type="button">Main menu</button>
   </div>
   <p class="foot">Space also starts a new flight.</p>
+</section>
+
+<section id="erase" class="screen" role="alertdialog" aria-labelledby="er-t" aria-describedby="er-p" hidden>
+  <div class="er-box">
+    <h2 id="er-t"></h2>
+    <p id="er-p"></p>
+    <div class="row">
+      <button id="btn-er-no" class="btn primary" type="button">Keep it</button>
+      <button id="btn-er-yes" class="btn ghost" type="button">Erase</button>
+    </div>
+  </div>
 </section>
 
 <section id="unlock" class="screen" hidden>
@@ -2294,7 +2315,7 @@ function flyOver(){ const on=S.phase==='title'&&S.trip&&S.trip.over; if(!on){ if
   drawHero(c); return true; }
 /* touched on the title screen: she shivers, as if it tickled */
 const SHY=.75, SHY_ALL=1.7;      /* how long she shivers, and how long the face lasts */
-const onHero=e=>S.phase==='title'&&!S.morph&&!S.trip&&$('panel').hidden&&!e.target.closest('button,a,input')&&Math.hypot(e.clientX-hero.sx,(e.clientY-hero.sy)*.9)<105*hero.ss;
+const onHero=e=>S.phase==='title'&&$('erase').hidden&&!S.morph&&!S.trip&&$('panel').hidden&&!e.target.closest('button,a,input')&&Math.hypot(e.clientX-hero.sx,(e.clientY-hero.sy)*.9)<105*hero.ss;
 function tickle(e){ if(onHero(e)) giggle(); }
 function giggle(){ S.shy={t:0}; RB.wave=Math.max(RB.wave,5); if(RB.clip!=='flutuar'){ RB.clip='flutuar'; RB.t=0; RB.prev=null; } S.chat=Math.max(S.chat,S.pt+5); voice('shy'); }
 addEventListener('pointerdown',tickle); addEventListener('pointerdown',e=>finFlip(e)); addEventListener('pointermove',e=>{ if(S.phase==='title'||S.phase==='finale') document.documentElement.style.cursor=onHero(e)||finAt(e)?'pointer':''; else if(document.documentElement.style.cursor) document.documentElement.style.cursor=''; });
@@ -4869,7 +4890,7 @@ function gpMode(on){ if(GP.on===on) return; GP.on=on; if(!on) gpFocus(null); doc
   const n=GP.ps?{a:'✕',x:'□',l:'△',s:'Options'}:{a:'A',x:'X',l:'Y',s:'Start'}; document.querySelectorAll('.pad kbd').forEach(k=>k.textContent=n[k.dataset.b]);
   $('btn-power').querySelector('kbd').textContent=on?n.l:'Z'; $('btn-bolt').querySelector('kbd').textContent=on?n.x:'X'; }
 /* the screen that is on top now, and the button to begin with */
-function gpScreen(){ if(UN) return ['unlock','btn-un-use']; if(S.paused) return ['paused','btn-resume']; if(!$('panel').hidden) return ['panel',null];
+function gpScreen(){ if(!$('erase').hidden) return ['erase','btn-er-no']; if(UN) return ['unlock','btn-un-use']; if(S.paused) return ['paused','btn-resume']; if(!$('panel').hidden) return ['panel',null];
   return {pick:['pick',null],finale:['finale','btn-fgo'],saved:['rescue','btn-sv'],over:['over','btn-retry'],title:['title','btn-play'],intro:['intro','btn-hero']}[S.phase]||null; }
 const gpSeen=b=>{ if(b.disabled||b.hidden) return false; const q=b.getBoundingClientRect(), c=getComputedStyle(b); return q.width>4&&q.height>4&&c.visibility!=='hidden'&&c.pointerEvents!=='none'&&c.opacity>.2; };
 const gpList=id=>[...$(id).querySelectorAll('button')].filter(gpSeen);
@@ -4928,11 +4949,26 @@ function frame(now){
 /* ================= input ================= */
 /* a button of the pause screen picked with Tab: Enter and Space press that one, not Resume */
 const pauseBtn=()=>{ const b=document.activeElement; return !!b&&b.id!=='btn-resume'&&$('paused').contains(b); };
-function press(){ if(UN) return; if(S.phase==='over'&&S.pt>.45) startCount(false); else if(S.phase==='title') startGame(); else if(S.phase==='saved') continueSaved(); else if(S.phase==='finale') document.activeElement===$('btn-fstop')?finaleStop():finaleGo(); }
+function press(){ if(UN||!$('erase').hidden) return; if(S.phase==='over'&&S.pt>.45) startCount(false); else if(S.phase==='title') startGame(); else if(S.phase==='saved') continueSaved(); else if(S.phase==='finale') document.activeElement===$('btn-fstop')?finaleStop():finaleGo(); }
+/* hidden, on a phone only: quick taps on the logo of the start screen. Five ask whether to open everything, ten whether to erase the progress. It waits for the tapping to stop before it asks, so that ten never stop at five.
+   Nothing is touched until the answer is given. Erasing takes the best score, the medals, the astronauts, the Robotinas and what the Powers and Zones pages show; sound and music stay as they were */
+const LOGO5={n:0,t:0,at:0,id:0,gap:650,del:false};
+function logoTap(e){ if(!finger(e)||S.phase!=='title'||!$('panel').hidden||!$('erase').hidden||UN) return; const q=document.querySelector('#title .lbase').getBoundingClientRect(); if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom){ LOGO5.n=0; clearTimeout(LOGO5.id); return; }      /* by its place: touches go through the logo to the sky */
+  const t=performance.now(); LOGO5.n=t-LOGO5.t<LOGO5.gap?LOGO5.n+1:1; LOGO5.t=t; clearTimeout(LOGO5.id);
+  if(LOGO5.n>=10) logoAsk(true); else if(LOGO5.n>=5) LOGO5.id=setTimeout(()=>{ if(S.phase==='title'&&$('panel').hidden&&!UN) logoAsk(false); },LOGO5.gap); }
+function logoAsk(del){ LOGO5.n=0; LOGO5.del=del; LOGO5.at=performance.now(); const e=$('erase'); e.classList.toggle('del',del);
+  $('er-t').textContent=del?'Erase progress?':'Unlock everything?'; $('er-p').textContent=del?'Your best score, medals, astronauts, Robotinas, powers and zones will be gone for good.':'All the Robotinas, astronauts, powers and zones, right now.';
+  $('btn-er-no').textContent=del?'Keep it':'Not now'; $('btn-er-yes').textContent=del?'Erase':'Unlock'; e.querySelector('.row').hidden=false; $('title').inert=true; e.hidden=false; $('btn-er-no').focus({preventScroll:true,focusVisible:false}); tone(del?420:660,.14,'triangle',.08); }
+function logoShut(){ $('erase').hidden=true; $('title').inert=false; }
+function eraseAll(){ Object.assign(SAVE,{saved:[],jacks:0,medals:0,own:[],fresh:[],pows:[],places:[],given:[]}); S.best=0; EASE.n=0; try{ localStorage.removeItem('robotina.best'); }catch(e){} wear('azul'); freshDot();
+  $('er-t').textContent='All erased'; $('er-p').textContent='A brand new start.'; $('erase').querySelector('.row').hidden=true; [660,495,330].forEach((f,i)=>setTimeout(()=>tone(f,.18,'triangle',.08),i*110)); setTimeout(logoShut,1500); }
+addEventListener('pointerdown',logoTap);
+$('btn-er-no').addEventListener('click',logoShut);
+$('btn-er-yes').addEventListener('click',()=>{ if($('erase').hidden||performance.now()-LOGO5.at<450||$('erase').querySelector('.row').hidden) return; if(LOGO5.del) eraseAll(); else { logoShut(); openAll(false); openRest(); } });      /* the last tap on the logo can never press it */
 /* the hidden words: typed on the first screen or on the menu, one opens every Robotina and the other all the rest (astronauts, powers and zones). Halfway through one the letters stop working as shortcuts (N would turn the music off) */
-const WORDS={caiotonto:openAll,caiobobo:openRest}; let typed='';
+const WORDS={caiotonto:()=>openAll(),caiobobo:openRest}; let typed='';
 function cheer(){ fanfare(); voice('yay',.3); if(!reduce) confetti(!$('panel').hidden?$('panel'):!$('title').hidden?$('title'):document.body); }
-function openAll(){ const L=[...SECRET].filter(id=>!isOpen(id)); SAVE.own.push(...L); SAVE.fresh.push(...L); storeSave(); freshDot(); cheer();
+function openAll(party=true){ const L=[...SECRET].filter(id=>!isOpen(id)); SAVE.own.push(...L); SAVE.fresh.push(...L); storeSave(); freshDot(); if(party) cheer();
   if(!$('panel').hidden&&$('pn-grid').classList.contains('rbs')) openPanel('skins'); }
 function openRest(){ const add=(k,L)=>{ L=L.filter(x=>!SAVE[k].includes(x)); SAVE[k].push(...L); return L; };
   SAVE.given.push(...add('saved',ASTROS.map(a=>a.id))); add('pows',ALL_POWERS.map(p=>p.id)); add('places',[...ZONES.map((z,i)=>'z'+i),'ship','dark','whale','bonus','super']); storeSave(); cheer();
@@ -4942,6 +4978,7 @@ function spell(e){ if((S.phase!=='title'&&S.phase!=='intro')||e.ctrlKey||e.metaK
   if(WORDS[typed]){ const go=WORDS[typed]; typed=''; go(); return true; } return typed.length>2; }
 addEventListener('keydown',e=>{
   if(upright) return;
+  if(!$('erase').hidden){ if(e.code==='Escape'){ e.preventDefault(); logoShut(); } return; }
   if(UN){ const b=document.activeElement, on=b&&$('unlock').contains(b); if(e.code==='KeyM'||e.code==='KeyN') e.code==='KeyM'?setMute(!AU.muted):setMusic(!AU.musOff); else if(['Space','Enter','NumpadEnter','ArrowUp','Escape'].includes(e.code)){ e.preventDefault(); if(!e.repeat) unlockNext(on&&b.id==='btn-un-use'&&e.code!=='Escape'); } return; }
   if(spell(e)) return;
   if(e.code==='KeyP'){ if(!e.repeat) setPaused(!S.paused); }
