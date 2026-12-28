@@ -1178,6 +1178,11 @@ const VOICE={   // per syllable: consonant ('', p, t, m), vowels, pitch at the s
   fling:[['p','a',980,1020,940,.1],['','aia',1080,1420,1160,.3],['','ai',1130,900,620,.3],['','u',600,470,340,.26]],      /* run over, then fading into the distance */
   shy:[['','i',980,1240,1180,.07],['','i',1080,1330,1240,.07],['','iu',1180,1300,860,.2]],      /* tickled: a tiny giggle */
   laugh:[['','i',1000,1220,1130,.08],['','i',1090,1320,1200,.08],['','i',1150,1400,1260,.08],['','i',1090,1300,1160,.08],['','iu',1130,1250,820,.22]],      /* back from her little flight: hi hi hi hiii */
+  ride:[['p','a',900,860,700,.12],['','uaua',620,900,560,.5],['','ua',640,860,420,.4]],      /* stuck to a rock, going round and round */
+  shock:[['','iaia',900,1500,900,.3],['','iaiai',1500,1000,1600,.45]],      /* an electric shock */
+  dizzy:[['p','o',760,700,520,.14],['m','uou',480,620,430,.4],['m','uo',430,520,330,.45]],      /* knocked on the head */
+  paper:[['p','u',500,420,260,.12],['','iu',1250,1050,620,.5]],      /* squeezed flat: a thin little voice */
+  balloon:[['','u',330,480,700,.35],['','ui',700,1000,1350,.35]],      /* blown up like a balloon */
   suck:[['','ua',900,1180,1020,.2],['','ua',980,900,700,.36],['','uou',700,520,330,.6],['','u',320,240,150,.7]],      /* falling into a black hole: slower and lower */
   splat:[['p','uo',470,330,250,.2],['m','u',300,270,210,.26]],
   ouch:[['p','ai',900,840,780,.11],['','iu',750,570,345,.32]],
@@ -1515,11 +1520,11 @@ function drawHero(c){
       c.save(); c.globalCompositeOperation='lighter'; c.globalAlpha=(.42-i*.06)*(1-u*.6); at(g); drawRobotina(c,hero); c.restore(); } }
   c.save(); if(S.inv>0&&S.phase==='play'&&S.back==null) c.globalAlpha=.6+.35*Math.sin(S.t*34); else if(S.ghost>0&&S.phase==='play') c.globalAlpha=S.ghost<1.5?(Math.sin(S.t*24)>0?.75:.35):.42+.1*Math.sin(S.t*6);   // blinking while she cannot be hurt, see-through while she is phased
   at(f);
-  const mw=morphWhite(), w=S.fry?fryRed():mw;
+  const mw=morphWhite(), tint=S.end&&endTint(S.end), w=tint?tint[1]:S.fry?fryRed():mw;
   if(w>0){      /* turned white by the light while she changes outfit, or red hot by a laser */
-    const N=440, n=Math.ceil(N*Math.min(3,hero.ss*DPR)); c.drawImage(heroAside(MORPH_CV,n,N,S.fry?'#ff1f10':'#fffdf4',w),-N/2,-N/2,N,N);
+    const N=440, n=Math.ceil(N*Math.min(3,hero.ss*DPR)); c.drawImage(heroAside(MORPH_CV,n,N,tint?tint[0]:S.fry?'#ff1f10':'#fffdf4',w),-N/2,-N/2,N,N);
   } else drawRobotina(c,hero);
-  const ea=c.globalAlpha; c.restore(); if(!w&&S.phase!=='finale'&&S.phase!=='title') heroEdge(c,(1-ownK)*ea,f);
+  const ea=c.globalAlpha; c.restore(); if(S.end) drawEnd(c,S.end); if(!w&&!S.end&&S.phase!=='finale'&&S.phase!=='title') heroEdge(c,(1-ownK)*ea,f);
 }
 
 /* ================= flat lost-page scene ================= */
@@ -1621,7 +1626,7 @@ function drawBelt(c,t){
 function drawLights(c,t){
   if(FX.q<1) return; c.save(); c.globalCompositeOperation='lighter';
   const L=(g,x,y,rx,ry,a)=>{ if(a>.01){ c.globalAlpha=Math.min(1,a); c.drawImage(g,x-rx,y-ry,rx*2,ry*2); } };
-  if(!S.fry&&!S.fling&&!S.suck&&S.phase!=='over'&&S.phase!=='saved'&&hero.thrust>.02){ const j=jetAt(), cs=Math.cos(hero.rot), sn=Math.sin(hero.rot), hs=hero.ss/K, R=(150+14*Math.sin(t*31)+9*Math.sin(t*47))*hs*1.9; L(GLOW.orange,hero.sx/K+(j.x*cs-j.y*sn)*hs,hero.sy/K+(j.x*sn+j.y*cs)*hs,R,R,.3*hero.thrust); }
+  if(!S.fry&&!S.fling&&!S.suck&&!S.end&&S.phase!=='over'&&S.phase!=='saved'&&hero.thrust>.02){ const j=jetAt(), cs=Math.cos(hero.rot), sn=Math.sin(hero.rot), hs=hero.ss/K, R=(150+14*Math.sin(t*31)+9*Math.sin(t*47))*hs*1.9; L(GLOW.orange,hero.sx/K+(j.x*cs-j.y*sn)*hs,hero.sy/K+(j.x*sn+j.y*cs)*hs,R,R,.3*hero.thrust); }
   if(S.fry&&!S.fry.ch) L(GLOW.red,hero.x,hero.y,230,230,.5*clamp(S.fry.t/FRY.heat,0,1));
   for(const o of S.obstacles){
     if(o.type==='laser'){ if(o.on||o.tele>0) L(GLOW.red,o.x,o.y,o.on?120+5*Math.sin(t*40):60,(o.y2-o.y1)/2+60,o.on?.42:.2*o.tele); }
@@ -2214,7 +2219,7 @@ const EASE={after:2,level:10,back:15,cut:.2,n:0};
 const easeK=()=>(S.eased?1-EASE.cut*(1-smooth(EASE.level,EASE.back,S.level||0)):1)*(onPhone()?PHONE.pace:1);
 function resetRun(){ S.eased=EASE.n>=EASE.after; S.inter=null; S.interV=0; S.interDue=false; S.hullDark=false; S.hullWhale=false; S.whales=0; S.gulp=null; S.bye=null; S.emb=embDeal(); S.superDue=false; S.super=null; S.bonus=null; S.bonusDue=false; S.hull=null; S.hullDue=false; S.ships=0; S.bonuses=0; S.obstacles=[]; S.parts=[]; S.dist=0; S.score=0; S.nextGap=1100;
   S.level=0; S.zoneHold=0; S.nextLv=lvAt(1); S.lvOff=0; S.freeLv=0; S.lives=0; S.lifeTop=0; hud.xT=0; hud.fT=0; S.core=3; hud.n=0; hud.c=3; hud.dropT=0; S.bolts=0; S.pend=0; S.triple=0; S.jacks=0; S.chain=false; S.pw={magnet:0,heat:0}; S.inv=0; S.picks=null; S.astro=null; S.astroDue=false; S.astroAt=0; S.astroLv=ASTRO_EVERY; S.jack=false; S.jackT=null;
-  S.won=[]; S.colorWon=false; S.runSaved=0; S.runA=[]; S.cycle=0; S.back=null; S.dodge=null; S.splat=null; S.fry=null; S.fling=null; S.suck=null; hero.sq=null; S.zaps=[]; S.zapT=0; S.toastT=0; $('toast').classList.remove('on'); $('pick').hidden=true; $('rescue').hidden=true; S.spin=null;
+  S.won=[]; S.colorWon=false; S.runSaved=0; S.runA=[]; S.cycle=0; S.back=null; S.dodge=null; S.splat=null; S.fry=null; S.fling=null; S.suck=null; S.end=null; hero.sq=null; S.zaps=[]; S.zapT=0; S.toastT=0; $('toast').classList.remove('on'); $('pick').hidden=true; $('rescue').hidden=true; S.spin=null;
   S.tiny=0; S.wide=0; S.zu=null; S.ghost=0; S.slow=0; S.slowK=0; S.had={}; S.ninja=0; S.tinyK=1; S.tk=0; S.zone=0; S.zoneFrom=0; S.zoneT=1; S.zoneAge=0; S.driftFrom=0; S.zoneSeen=0; zoneHush();
   hero.vy=0; hero.heat=0; segSet($('score'),pad(0)); segSet($('hi-n'),pad(S.best)); hud(); }
 /* the start screen: Robotina to one side on wide screens so the menu has room to grow */
@@ -2270,7 +2275,7 @@ function die(cause,hard){
   EASE.n=S.level<EASE.level?EASE.n+1:0;
   setPhase('dead'); S.cause=cause; S.shake=reduce?0:16; S.flash=.35; hero.mood='hurt'; $('warn').classList.remove('on'); voice(hard||'ouch');
   if(cause==='hit') hero.vy=-220;
-  if(hard!=='fry'&&hard!=='suck'){ for(let i=0;i<46;i++){ const a=Math.random()*6.283, v=rand(80,520);
+  if(hard!=='fry'&&hard!=='suck'&&!END_T[hard]){ for(let i=0;i<46;i++){ const a=Math.random()*6.283, v=rand(80,520);
     addPart(hero.x,hero.y,Math.cos(a)*v,Math.sin(a)*v,rand(.4,1.1),2,rand(8,22),Math.random()<.6?GLOW.orange:GLOW.white,1,true); }
   burst(.6,'lowpass',1400,70,.7); tone(220,.5,'sawtooth',.14,-170); } else { S.shake=5; S.flash=.15; }
   if(S.score>S.best){ S.best=S.score; S.newBest=true; try{ localStorage.setItem('robotina.best',String(S.best)); }catch(e){} } else S.newBest=false;
@@ -2443,6 +2448,7 @@ function rbTick(dt){
     const q=S.splat, k=q.t-SPLAT.fly; RB.prev=null; RB.run+=dt;
     if(q.hit){ RB.clip='derrota'; RB.t=.38+.42*clamp((k-SPLAT.stick)/SPLAT.slide,0,1); } else { RB.clip='dano'; RB.t=q.t%.3; }
     return; }
+  if(S.end&&RB.imgs.dano&&RB.imgs.derrota){ const q=S.end, out=endLimp(q); RB.prev=null; RB.run+=dt; RB.clip=out?'derrota':'dano'; RB.t=out?.6:q.t%.3; return; }      /* wide-eyed first, then crossed eyes */
   if(scared()){ RB.prev=null; RB.mix=1; if(RB.clip!=='flutuar'){ RB.clip='flutuar'; RB.t=0; } RB.t+=dt; RB.run+=dt; RB.lean+=(0-RB.lean)*Math.min(1,dt*8); RB.ph+=dt*24; RB.amp+=(30-RB.amp)*Math.min(1,dt*6); return; }      /* arms waving */
   let want='flutuar';
   if(P==='dead'||P==='over') want='derrota';
@@ -3038,7 +3044,7 @@ function pageTick(dt){
   const P=S.phase, off=P==='dead'||P==='over'; let q=S.page;
   if(RB.skin!=='foto'||!off){ if(q){ S.page=null; if(RB.skin==='foto') RB.imgs=rbFetch('foto'); } return; }
   if(!q){
-    const z=S.splat, f=S.fry, g=S.fling, h=S.suck; if(z?!z.hit:f?!f.ch:g?g.t<FLING.hit:h?h.t<.3:S.pt<.08) return;
+    const z=S.splat, f=S.fry, g=S.fling, h=S.suck; if(S.end?S.end.t<.14:z?!z.hit:f?!f.ch:g?g.t<FLING.hit:h?h.t<.3:S.pt<.08) return;
     const im=RB.imgs.folha, bare=rbFetch('azul'); if(!im||!bare.derrota||!bare.dano) return;
     const x=h?(h.o.x+h.x)*K:hero.sx, y=h?(h.o.y+h.y)*K:hero.sy, r=h?h.r:hero.rot, m=hero.ss, cs=Math.cos(r), sn=Math.sin(r);
     PAGE.im=im; RB.imgs=bare; q=S.page={t:0,x:x+(15*cs+4*sn)*m,y:y+(15*sn-4*cs)*m,r:r-.16,m,m1:z?m*.5:Math.max(m,.5*K),vx:(z?.3*W:g?60*K:f?70*K:90*K),vy:-(z?.5*H:f?330*K:300*K),h};
@@ -3059,15 +3065,65 @@ function drawPage(c){
   c.drawImage(PAGE.im,back?PAGE.w+PAGE.gap:0,0,PAGE.w,PAGE.h,-w/2,-h/2,w,h); c.restore();
 }
 /* which ending the last hit gets */
-const endingOf=o=>reduce||!o?'':o.type==='comet'||o.type==='mine'?'panic':o.type==='laser'?'fry':o.type==='ship'?'fling':o.type==='hole'?'suck':'';
+const endingOf=o=>reduce||!o?'':o.type==='comet'||o.type==='mine'?'panic':o.type==='laser'?'fry':o.type==='ship'?'fling':o.type==='hole'?'suck':ENDS[o.type]||'';
 function hurt(cause,o,lim){
   if(cause==='burn'&&S.inv>0){ hero.y=lim; hero.vy=Math.min(hero.vy,-260); return; }
   if(cause==='hit'&&S.ninja>0){ ninjaStep(o); return; }
   if(S.lives<1&&S.core<2&&S.bolts>0){ lastBolt(o,lim); return; }
   if(S.lives>0) S.lives--;
-  else { S.core--; if(S.core<1){ hud(); const f=endingOf(o); die(cause,f); if(f==='panic'){ boom(o); startSplat(); } else if(f==='fry') startFry(); else if(f==='fling') startFling(o); else if(f==='suck') startSuck(o); return; } }
+  else { S.core--; if(S.core<1){ hud(); const f=endingOf(o); die(cause,f); if(f==='panic'){ boom(o); startSplat(); } else if(f==='fry') startFry(); else if(f==='fling') startFling(o); else if(f==='suck') startSuck(o); else if(f) startEnd(f,o); return; } }
   S.inv=HIT_SAFE; S.shake=reduce?0:9; S.flash=.2; hud(); { const L=$('lives'); L.classList.remove('hit'); void L.offsetWidth; L.classList.add('hit'); } voice('ouch'); rbPlay('dano'); burst(.3,'lowpass',1200,120,.5);
   if(o) boom(o); else { hero.y=lim-6; hero.vy=-430; }
+}
+/* ---- the endings of everything that had none of its own. Each lasts END_T seconds; t is counted from the hit ----
+   ride: a rock carries her off, flat against it, going round. shock: a satellite or a drone gives her a shock, she hangs there sooty and drops, smoking.
+   dizzy: a loose piece knocks her on the head; stars go round, the jetpack coughs, and down she goes. paper: the machines press her flat, and she floats down like a sheet. balloon: the steam blows her up and she whizzes away as the air comes out */
+const ENDS={rock:'ride',sat:'shock',drone:'shock',junk:'dizzy',press:'paper',gate:'paper',pillar:'paper',steam:'balloon'};
+const END_T={ride:2.2,shock:2.6,dizzy:3,paper:2.8,balloon:2.75};
+const END_WHY={ride:'Robotina left on a space rock.',shock:'Robotina got a shock from a satellite.',dizzy:'Robotina got hit on the head by space junk.'};
+const endLimp=q=>q.kind==='ride'?q.t>.7:q.kind==='shock'?q.t>1:q.kind==='dizzy'?q.t>.2:q.kind==='paper'?q.t>.5:false;
+function startEnd(kind,o){ const dx=hero.x-o.x, dy=hero.y-o.y, q=S.end={kind,o,t:0,x:hero.sx,y:hero.sy,r:hero.rot,s:hero.ss,ox:o.x,oy:o.y,or:o.rot||0,a:Math.atan2(dy,dx),n:0}; hero.vy=0; hero.thrust=0; hero.sq=null; S.dodge=null; S.flash=.2;
+  q.side=o.type==='pillar'&&o.art!=='coral'&&Math.abs(dx)>40; q.sway=hero.x<WW*.5?1:-1;
+  if(kind==='ride'){ S.shake=12; bonkSound(); }
+  else if(kind==='shock'){ S.shake=6; tone(95,1,'sawtooth',.1,40); tone(190,1,'square',.04,70); burst(1,'highpass',2600,5200,.16); }
+  else if(kind==='dizzy'){ S.shake=9; bonkSound(); [0,.14,.28,.42,.56,.7].forEach((d,i)=>setTimeout(()=>tone([1760,2093,2349][i%3],.1,'triangle',.035,60),260+d*1000)); }
+  else if(kind==='paper'){ S.shake=14; burst(.3,'lowpass',900,60,.7); tone(120,.25,'square',.14,-60); setTimeout(()=>tone(900,1.7,'sine',.05,-560),520); }
+  else { S.shake=5; tone(170,.75,'triangle',.12,420); burst(.75,'bandpass',500,1500,.14); } }
+const endTint=q=>q.kind!=='shock'?null:q.t<1?['#dff6ff',.2+.5*(.5+.5*Math.sin(q.t*34))]:['#2c2e36',.56];
+const smoke=(x,y,n,k)=>{ for(let i=0;i<n;i++) addPart(x+rand(-16,16),y+rand(-26,10),rand(-26,26),rand(-120,-50),rand(.5,.95),4,rand(16,28),tinted('dot',k||'120,126,140'),.5,true); };
+function endTick(dt){      /* true once she is gone */
+  const q=S.end, o=q.o; q.t+=dt; const t=q.t, z=q.s, hold=(x,y,a)=>{ o.x=x; o.y=y; o.vx=-S.speed; o.vy=0; o.vr=0; if(a!=null) o.rot=a; };
+  if(q.kind==='ride'){
+    const g=Math.max(0,t-.16), turn=-(g*1.6+g*g*2.6), a=q.a+turn, R=(o.r*.86+15)*K, d=Math.exp(-9*t)*Math.cos(t*34), x=q.ox-g*g*140-g*30, y=q.oy+Math.sin(g*3)*14; hold(x,y,q.or+turn);
+    hero.sx=x*K+Math.cos(a)*R; hero.sy=y*K+Math.sin(a)*R; hero.rot=a-Math.PI; hero.sq=[.5-.16*d,1.16+.1*d];
+    if(g>0&&Math.random()<.5) addPart(x+rand(-o.r,o.r),y+rand(-o.r,o.r),rand(40,160),rand(-40,40),rand(.25,.5),4,rand(8,16),GLOW.white,.4,false);
+    if(!q.n&&x<-140){ q.n=1; S.shake=Math.max(S.shake,7); burst(.3,'lowpass',700,60,.45); tone(150,.22,'sine',.25,-90); } }
+  else if(q.kind==='shock'){
+    if(t<1){ const j=5*K; hold(q.ox,q.oy); hero.sx=q.x+rand(-j,j); hero.sy=q.y+rand(-j,j); hero.rot=q.r+rand(-.09,.09); const b=.09*Math.sin(t*60); hero.sq=[1+b,1-b]; S.shake=Math.max(S.shake,3); if(Math.random()<.5) addPart(hero.x+rand(-40,40),hero.y+rand(-50,50),rand(-160,160),rand(-160,160),rand(.15,.3),2,rand(8,14),GLOW.cyan,.9,true); }
+    else { if(!q.n){ q.n=1; S.shake=8; burst(.35,'lowpass',1300,90,.5); popSound(); smoke(q.x/K,q.y/K,16); } const g=t-1, f=Math.max(0,g-.55); hero.sq=null; hero.sx=q.x-f*60*K; hero.sy=q.y+(Math.min(g,.55)*10+620*f*f)*K; hero.rot=q.r+(.1-q.r)*Math.min(1,g*4)+Math.sin(g*9)*.05-f*f*1.5; if(Math.random()<dt*34) smoke(hero.sx/K,hero.sy/K,1);
+      if(q.n===1&&f>0){ q.n=2; tone(700,.7,'triangle',.06,-520); } } }
+  else if(q.kind==='dizzy'){
+    { const g=Math.min(t,1.6); hold(q.ox+g*170,q.oy-g*330+g*g*420,q.or+g*13); }      /* the piece bounces off her */
+    const hop=(a,h)=>t>a&&t<a+.45?Math.sin((t-a)/.45*Math.PI)*h:0, d=Math.exp(-8*t)*Math.cos(t*30), f=Math.max(0,t-2), sink=26*smooth(.1,2,t)-hop(.85,38)-hop(1.45,22);
+    hero.sx=q.x+(Math.sin(t*3.4)*16*Math.min(1,t)-f*50)*K; hero.sy=q.y+(sink+640*f*f)*K; hero.rot=q.r*(1-Math.min(1,t*3))+Math.sin(t*3.4+.6)*.24*Math.min(1,t*2)+f*f*2.2; hero.sq=[1+.26*d,1-.26*d];
+    for(const [i,a] of [[0,.85],[1,1.45],[2,1.95]]) if(q.n===i&&t>a){ q.n++; smoke(hero.sx/K-18,hero.sy/K+34,6,'190,196,210'); burst(.16,'lowpass',620-i*120,140,.32); tone(210-i*36,.12,'square',.06,-60); if(i===2) tone(820,.8,'triangle',.06,-620); } }
+  else if(q.kind==='paper'){
+    if(t<.5){ const d=Math.exp(-12*t)*Math.cos(t*40)*.1; hero.sx=q.x; hero.sy=q.y; hero.rot=q.side?0:q.r*Math.max(0,1-t*5); hero.sq=q.side?[.14+d,1.26-d]:[1.34-d,.14+d]; }
+    else { const g=t-.5, w=g*3.1, flip=.14+.62*Math.pow(Math.abs(Math.sin(w*.5+.1)),2); if(!q.n){ q.n=1; popSound(); }      /* a sheet of paper: slides to one side, turns, slides to the other, and falls quicker as it turns */
+      hero.sx=q.x+q.sway*Math.sin(w)*86*K; hero.sy=q.y+(-34*Math.sin(Math.min(1,g*2.2)*Math.PI)+((S.hull?hullEdge(1)+50:H/K+130)-q.y/K)*Math.pow(g/2.3,1.35)-Math.cos(w*2)*13+13)*K; hero.rot=q.sway*Math.cos(w)*.5; hero.sq=[1.16,flip]; } }
+  else {      /* balloon */
+    if(t<.8){ const u=t/.8, b=1+.95*Math.pow(u,.7); hero.sx=q.x+rand(-1,1)*3*u*K; hero.sy=q.y-u*22*K; hero.rot=q.r*(1-u)+Math.sin(t*26)*.05*u; hero.sq=[b*(1+.05*Math.sin(t*30)),b*.94*(1-.05*Math.sin(t*30))]; q.lx=hero.sx; q.ly=hero.sy; }
+    else { const g=t-.8, u=Math.min(1,g/1.6), px=hero.sx, py=hero.sy; if(!q.n){ q.n=1; tone(620,1.5,'sawtooth',.075,-470); burst(1.5,'bandpass',2400,500,.2); }
+      hero.sx=q.lx+(Math.sin(u*12.5)*W*.13*Math.min(1,u*5)+W*.95*Math.pow(u,2.6)); hero.sy=q.ly+(-Math.sin(u*17)*H*.2*Math.min(1,u*4)-H*.75*Math.pow(u,3)); const vx=hero.sx-px, vy=hero.sy-py, a=Math.atan2(vy,vx)+Math.PI/2; hero.rot+=Math.atan2(Math.sin(a-hero.rot),Math.cos(a-hero.rot))*Math.min(1,dt*16);
+      const b=lerp(1.95,.72,Math.pow(u,.8)), n=.06*Math.sin(t*70)*(1-u); hero.sq=[b*(1+n),b*(1-n)]; if(u<1) for(let i=0;i<2;i++) addPart(hero.sx/K-Math.sin(hero.rot)*-46,hero.sy/K+Math.cos(hero.rot)*46,-Math.sin(hero.rot)*200+rand(-40,40),Math.cos(hero.rot)*200+rand(-40,40),rand(.25,.5),5,rand(12,22),GLOW.white,.5,false); } }
+  hero.ss=z; if(q.kind!=='paper'&&q.kind!=='balloon'||t<.1){ hero.x=hero.sx/K; hero.y=hero.sy/K; }
+  if(t<END_T[q.kind]) return false; S.end=null; hero.sq=null; hero.rot=.26; hero.ss=z; return true; }
+/* what goes round her: sparks while she gets the shock, 8-bit stars over her head when she is dizzy */
+function drawEnd(c,q){
+  if(q.kind==='shock'&&q.t<1){ const f=Math.floor(q.t*18), R=rng(f*77+5); c.save(); c.translate(hero.sx,hero.sy); c.scale(q.s*2,q.s*2); c.lineJoin='miter';
+    for(let i=0;i<5;i++){ const a=i/5*6.283+R()*.9, P=[]; for(let j=0;j<5;j++){ const d=30+j*11, b=a+(R()-.5)*.55; P.push([Math.cos(b)*d,Math.sin(b)*d*1.1]); } for(const [w,k] of [[6,'rgba(90,190,255,.55)'],[2.4,'#f2fcff']]){ c.strokeStyle=k; c.lineWidth=w; c.beginPath(); P.forEach((p,j)=>j?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])); c.stroke(); } } c.restore(); }
+  if(q.kind==='dizzy'&&q.t>.15){ const al=smooth(.15,.35,q.t), n=5, u=2.4; c.save(); c.translate(hero.sx,hero.sy); c.rotate(hero.rot); c.scale(q.s*2,q.s*2); c.translate(3,-62); c.globalAlpha=al;
+    for(let i=0;i<n;i++){ const a=i/n*6.283+q.t*4.6, x=Math.cos(a)*40, y=Math.sin(a)*11, k=u*(1+.28*Math.sin(a)); for(const [col,g] of [['#04060f',.7],[i%2?'#ffffff':'#ffd27a',0]]){ c.fillStyle=col; c.fillRect(x-k*2.5-g*k,y-k/2-g*k,k*(5+g*2),k*(1+g*2)); c.fillRect(x-k/2-g*k,y-k*2.5-g*k,k*(1+g*2),k*(5+g*2)); c.fillRect(x-k*1.5-g*k,y-k*1.5-g*k,k*(3+g*2),k*(3+g*2)); } } c.restore(); }
 }
 /* the astronaut waiting to be saved */
 /* Who drifts by next. Nobody saved in this flight (S.runA) comes back in it: those never saved go first, then the ones saved in earlier flights.
@@ -4598,6 +4654,7 @@ function update(dt){
     case 'dead': {
       S.speed*=Math.pow(.25,dt);
       if(S.suck){ S.speed*=Math.pow(.05,dt); if(suckTick(dt)){ hero.y=WH+400; hero.vy=0; hero.sy=hero.y*K; showOver(); $('why').textContent='Robotina fell into a black hole.'; } break; }
+      if(S.end){ const q=S.end; if(q.kind==='shock'||q.kind==='paper') S.speed*=Math.pow(.05,dt); if(endTick(dt)){ hero.y=WH+400; hero.vy=0; hero.sy=hero.y*K; showOver(); if(!S.hull&&END_WHY[q.kind]) $('why').textContent=END_WHY[q.kind]; } break; }
       if(S.fling){ if(flingTick(dt)){ hero.y=WH+400; hero.vy=0; hero.sy=hero.y*K; showOver(); } break; }
       if(S.fry){ S.speed*=Math.pow(.05,dt); if(fryTick(dt)){ hero.y=WH+400; hero.vy=0; hero.sy=hero.y*K; showOver(); } break; }
       if(S.splat){ if(splatTick(dt)){ hero.y=WH+400; hero.vy=0; hero.sy=hero.y*K; showOver(); } break; }
@@ -4706,12 +4763,12 @@ function turnCheck(){
 }
 UPRIGHT.addEventListener('change',turnCheck); addEventListener('resize',turnCheck);
 /* ---------- game controller ----------
-   Read every frame, also while paused. In flight: A, the right trigger or up on the cross fire the jetpack, X the lightning (R, the button over that trigger, does it too), L the power up, the left trigger the pirouette, Start pauses.
+   Read every frame, also while paused. In flight: A, the right trigger or up on the cross fire the jetpack, X the lightning (R, the button over that trigger, does it too), Y the power up (L does it too), the left trigger the pirouette, Start pauses.
    On every screen with buttons: the cross or the left stick walk from one to the next, A presses, B goes back, the right stick scrolls.
    GP.on: the controller was the last thing touched; the words about keys then speak of its buttons, and the chosen button lights up as under the mouse */
 const GP={on:false,was:[],scr:null,t0:0,dir:'',rep:0,from:null,ps:false,at:null};
 function gpMode(on){ if(GP.on===on) return; GP.on=on; if(!on) gpFocus(null); document.documentElement.classList.toggle('gp',on);
-  const n=GP.ps?{a:'✕',x:'□',l:'L',s:'Options'}:{a:'A',x:'X',l:'L',s:'Start'}; document.querySelectorAll('.pad kbd').forEach(k=>k.textContent=n[k.dataset.b]);
+  const n=GP.ps?{a:'✕',x:'□',l:'△',s:'Options'}:{a:'A',x:'X',l:'Y',s:'Start'}; document.querySelectorAll('.pad kbd').forEach(k=>k.textContent=n[k.dataset.b]);
   $('btn-power').querySelector('kbd').textContent=on?n.l:'Z'; $('btn-bolt').querySelector('kbd').textContent=on?n.x:'X'; }
 /* the screen that is on top now, and the button to begin with */
 function gpScreen(){ if(UN) return ['unlock','btn-un-use']; if(S.paused) return ['paused','btn-resume']; if(!$('panel').hidden) return ['panel',null];
@@ -4743,7 +4800,7 @@ function gpPoll(){
   const fly=now[0]||now[7]||now[12], q=gpScreen();
   if(!q){      /* in flight */
     GP.scr=null; GP.dir=''; const f=fly&&(GP.fly||hit(0)||hit(7)||hit(12)); if(f!==!!GP.fly){ GP.fly=f; held=f; }
-    if(hit(9)) setPaused(true); else { if(hit(2)||hit(5)) zap(); if(hit(4)) usePower(); if(hit(6)) twirl(); } return; }
+    if(hit(9)) setPaused(true); else { if(hit(2)||hit(5)) zap(); if(hit(3)||hit(4)) usePower(); if(hit(6)) twirl(); } return; }
   if(GP.fly){ GP.fly=false; held=false; }
   const [id,want]=q, key=id+(id==='pick'&&S.picks?S.picks.map(p=>p.id).join():''); if(GP.scr!==key){ GP.scr=key; GP.t0=t; GP.want=true; }
   if(GP.want||!gpList(id).includes(GP.at)){ const b=gpFirst(id,want); if(b){ gpFocus(b); GP.want=false; } }      /* some buttons come in a moment after their screen */
