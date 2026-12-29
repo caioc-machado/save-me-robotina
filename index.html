@@ -314,6 +314,7 @@ kbd{font:600 .85em var(--font-display);border:1.5px solid #8fb4d2;border-radius:
 .pwc{display:inline-flex;align-items:center;gap:6px;color:var(--c,#8fd0fb)}
 .pwc svg{width:24px;height:24px;flex:none;filter:drop-shadow(0 0 5px rgba(0,0,0,.6))}
 .pwc b{font:700 18px/1 var(--font-game);letter-spacing:.02em;color:#fff}
+.pwc b svg.inf,.pbtn .n svg.inf{display:block;width:1.45em;height:.66em;filter:none;transform:none}
 .pwc small{font-size:.66em;margin-left:1px;color:#cfe3f5}
 /* powers that last a while: the icon blinks through the last 5 seconds. Any power that runs out stays in the row, grey, until it is picked again. The number never changes: always white and steady */
 .pwc.low svg{animation:pwLow .5s linear infinite}
@@ -2776,6 +2777,7 @@ const PIX=(rows,cls)=>{ let h='';
     x+=n; } });
   return '<svg'+(cls?' class="'+cls+'"':'')+' viewBox="0 0 '+rows[0].length+' '+rows.length+'" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges">'+h+'</svg>'; };
 const PXI={
+  inf:['.###...###.','#...#.#...#','#....#....#','#...#.#...#','.###...###.'],
   check:['.........++','........+##','.......+##-','++....+##-.','+##..+##-..','-##++##-...','.-####-....','..-##-.....','...--......'],
   ask:['................','.....+++++-.....','....+######-....','...+###--###-...','...+##-..+##-...','....--...+##-...','........+###-...','.......+###-....','......+###-.....','......+##-......','.......--.......','......+##-......','......+##-......','.......--.......','................','................'],
   life:['................','..+++-....+++-..','.+####-..+####-.','+#ww###++######-','+#w############-','+##############-','-##############-','.-############-.','..-##########-..','...-########-...','....-######-....','.....-####-.....','......-##-......','.......--.......','................','................'],
@@ -2811,7 +2813,7 @@ const PXI={
 };
 document.querySelectorAll('[data-px]').forEach(e=>{ e.outerHTML=PIX(PXI[e.dataset.px],e.className); });
 /* What a level can give. Three of these are offered each time; `can` hides the ones already at their limit. */
-const HOLD=5, GUARD=3;      /* the most of each stackable power she can carry: 5 for the tractor beam, 3 for the two that save her from a hit (lightning, ninja step) */
+const HOLD=5, GUARD=3, INF={on:false,L:['magnet','ninja','bolt']}; /* INF: with the hidden word (see WORDS) those three never run out */      /* the most of each stackable power she can carry: 5 for the tractor beam, 3 for the two that save her from a hit (lightning, ninja step) */
 /* powers that last a while add their seconds to what is left, up to a minute; one is not offered while there is next to nothing left to add */
 const SLOW=.3, TIME_MAX={tiny:60,wide:60,ghost:30,slow:45}, addTime=(k,s)=>{ S[k]=Math.min(TIME_MAX[k],Math.max(0,S[k])+s); }, roomFor=k=>S[k]<TIME_MAX[k]-5;
 const POWERS=[
@@ -2842,7 +2844,7 @@ const SPARE_PTS=2500, SPARES=[
    icon:PIX(PXI.up)},
   {id:'points',name:'Bonus points',desc:'A big jewel, straight to your score.',rule:'+2,500 points',col:'#5fe3d0',can:()=>true,take(){ S.dist+=SPARE_PTS*12; S.lvOff=(S.lvOff||0)+SPARE_PTS; S.nextLv+=SPARE_PTS; },
    icon:PIX(PXI.gem)}
-], ALL_POWERS=[...POWERS,...SPARES], drawn=()=>POWERS.filter(p=>p.id!=='beacon'||p.can());      /* the beacon has no limit to reach: there are just moments when it has nothing to shorten */
+], ALL_POWERS=[...POWERS,...SPARES], drawn=()=>POWERS.filter(p=>(p.id!=='beacon'||p.can())&&!(INF.on&&INF.L.includes(p.id)));      /* the beacon has no limit to reach: there are just moments when it has nothing to shorten */
 /* three different cards. A third power at its limit gives its place to one that still has room, if there is any */
 function dealCards(){
   const D=drawn().map(p=>[Math.pow(Math.random(),1/drawW(p)),p]).sort((a,b)=>b[0]-a[0]).map(q=>q[1]);      /* shuffled, the heavier ones tending to the front */
@@ -2867,6 +2869,7 @@ const PX_FILL=(()=>{ const r=rng(41), a=[];
     a.push([x,y,(x===2&&y===2)?'#ffffff':(x===1&&y===2)||(x===2&&y===1)?'#ff9db0':(x+y>=9||(x===7&&y>=2))?'#c9274f':'#ff4d6d',(x-y*.45)+r()*2.6]);
   return a.sort((p,q)=>p[3]-q[3]); })();
 function hud(){ embHud();
+  if(INF.on&&S.phase!=='title'&&S.phase!=='intro'){ S.bolts=S.ninja=GUARD; S.pw.magnet=HOLD; }      /* every spending ends here, so they are full again at once */
   { const e=$('lv'); if(e._lv!==undefined&&e._lv!==S.level&&S.level>0&&!reduce){ e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); } e._lv=S.level; segSet(e,lvShown()); e.setAttribute('aria-label','Level '+S.level); } hudBar();
   { const c=clamp(S.core,0,3), L=$('lives'), was=hud.c==null?c:hud.c; if(c<was) hud.dropT=performance.now();
       const fresh=performance.now()-(hud.dropT||-1e9)<650, from=fresh?(hud.dropFrom=c<was?was:hud.dropFrom):c;
@@ -2886,12 +2889,12 @@ function hud(){ embHud();
   /* the powers being carried, next to the hearts: each one as its icon and how many (or how many seconds) are left */
   { const n=medals(), b=$('run-medal'); b.hidden=n<1; $('medal-n').textContent=n; b.setAttribute('aria-label','100-level medals won in this run: '+n); }
   { const n=S.runSaved||0, b=$('run-astro'); $('run-n').textContent=n; b.classList.toggle('off',n<1); b.setAttribute('aria-label','Astronauts saved in this run: '+n); }
-  { const p=S.pw, chip=(id,n,sec)=>{ const P=POWERS.find(q=>q.id===id)||{name:id,col:'#8fd0fb'}; return '<span class="pwc'+(n<1?' off':sec&&n<=5?' low':'')+'" style="--c:'+P.col+'" role="img" aria-label="'+P.name+': '+n+(sec?' seconds':'')+'" title="'+P.name+'">'+PIX(PXI[id])+'<b>'+String(sec&&n<10?'0'+n:n).replace(/\d/g,'<i>$&</i>')+(sec?'<small>s</small>':'')+'</b></span>'; };
+  { const p=S.pw, chip=(id,n,sec)=>{ const P=POWERS.find(q=>q.id===id)||{name:id,col:'#8fd0fb'}; return '<span class="pwc'+(n<1?' off':sec&&n<=5?' low':'')+'" style="--c:'+P.col+'" role="img" aria-label="'+P.name+': '+n+(sec?' seconds':'')+'" title="'+P.name+'">'+PIX(PXI[id])+'<b>'+(INF.on&&INF.L.includes(id)?PIX(PXI.inf,'inf'):String(sec&&n<10?'0'+n:n).replace(/\d/g,'<i>$&</i>'))+(sec?'<small>s</small>':'')+'</b></span>'; };
     let h='', q=''; for(const [k,n] of [['magnet',p.magnet],['ninja',S.ninja],['bolt',S.bolts]]){ if(n>0) S.had[k]=true; if(S.had[k]) h+=chip(k,n||0); } for(const k of ['slow','tiny','wide','ghost']){ if(S[k]>0) S.had[k]=true; if(S.had[k]) q+=chip(k,Math.ceil(S[k]),1); }
     h=(h&&'<div class="pwr">'+h+'</div>')+(q&&'<div class="pwr">'+q+'</div>');
     const e=$('pw'); if(e._h!==h){ e._h=h; e.innerHTML=h; } divW(); }
   if(S.bolts>0) S.had.bolt=true; $('btn-bolt').hidden=!S.had.bolt; $('btn-bolt').classList.toggle('off',S.bolts<1); $('btn-bolt').setAttribute('aria-disabled',S.bolts<1);      /* once she has had one, the button stays, grey and at 0 when they run out */
-  $('bolts').textContent=S.bolts; $('btn-bolt').setAttribute('aria-label','Lightning: '+S.bolts+' left');
+  if(INF.on) $('bolts').innerHTML=PIX(PXI.inf,'inf'); else $('bolts').textContent=S.bolts; $('btn-bolt').setAttribute('aria-label','Lightning: '+S.bolts+' left');
   { const n=S.pend||0, b=$('btn-power'); if(n>0) S.had.power=true; b.hidden=!S.had.power; b.classList.toggle('off',n<1); b.setAttribute('aria-disabled',n<1); $('pends').textContent=n; b.setAttribute('aria-label','Power up: '+n+' waiting'); }      /* the same for the power-up button */
 }
 /* after 5 early losses in a row (the same count as the slower flight, see EASE) the astronauts help: every flight starts with one extra heart until she gets past the first levels. The result screen says so */
@@ -4998,8 +5001,8 @@ function eraseAll(){ Object.assign(SAVE,{saved:[],jacks:0,medals:0,own:[],fresh:
 addEventListener('pointerdown',logoTap);
 $('btn-er-no').addEventListener('click',logoShut);
 $('btn-er-yes').addEventListener('click',()=>{ if($('erase').hidden||performance.now()-LOGO5.at<450||$('erase').querySelector('.row').hidden) return; if(LOGO5.del) eraseAll(); else { logoShut(); openAll(false); openRest(); } });      /* the last tap on the logo can never press it */
-/* the hidden words: typed on the first screen or on the menu, one opens every Robotina and the other all the rest (astronauts, powers and zones). Halfway through one the letters stop working as shortcuts (N would turn the music off) */
-const WORDS={caiotonto:()=>openAll(),caiobobo:openRest}; let typed='';
+/* the hidden words: typed on the first screen or on the menu, one opens every Robotina, another all the rest (astronauts, powers and zones), and the third makes the tractor beam, the ninja step and the lightning endless until it is typed again or the page is closed. Halfway through one the letters stop working as shortcuts (N would turn the music off) */
+const WORDS={caiotonto:()=>openAll(),caiobobo:openRest,bandindinho:()=>{ INF.on=!INF.on; if(INF.on) cheer(); else [660,495,330].forEach((f,i)=>setTimeout(()=>tone(f,.18,'triangle',.08),i*110)); }}; let typed='';
 function cheer(){ fanfare(); voice('yay',.3); if(!reduce) confetti(!$('panel').hidden?$('panel'):!$('title').hidden?$('title'):document.body); }
 function openAll(party=true){ const L=[...SECRET].filter(id=>!isOpen(id)); SAVE.own.push(...L); SAVE.fresh.push(...L); storeSave(); freshDot(); if(party) cheer();
   if(!$('panel').hidden&&$('pn-grid').classList.contains('rbs')) openPanel('skins'); }
