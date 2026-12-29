@@ -5012,7 +5012,7 @@ addEventListener('pointerdown',logoTap);
 $('btn-er-no').addEventListener('click',logoShut);
 $('btn-er-yes').addEventListener('click',()=>{ if($('erase').hidden||performance.now()-LOGO5.at<450||$('erase').querySelector('.row').hidden) return; if(LOGO5.ask==='del') eraseAll(); else if(LOGO5.ask==='easy'){ logoShut(); easyMode(); } else { logoShut(); openAll(false); openRest(); } });      /* the last tap on the logo can never press it */
 /* the hidden words: typed on the first screen or on the menu, one opens every Robotina, another all the rest (astronauts, powers and zones), and the third makes the tractor beam, the ninja step and the lightning endless until it is typed again or the page is closed. Halfway through one the letters stop working as shortcuts (N would turn the music off) */
-const WORDS={caiotonto:()=>openAll(),caiobobo:openRest,bandindinho:easyMode,bandidinho:easyMode}; let typed='';
+const WORDS={caiotonto:()=>openAll(),caiobobo:openRest,bandindinho:easyMode,bandindinha:easyMode,bandidinho:easyMode}; let typed='';
 function easyMode(){ INF.on=!INF.on; if(INF.on) cheer(); else [660,495,330].forEach((f,i)=>setTimeout(()=>tone(f,.18,'triangle',.08),i*110)); }
 function cheer(){ fanfare(); voice('yay',.3); if(!reduce) confetti(!$('panel').hidden?$('panel'):!$('title').hidden?$('title'):document.body); }
 function openAll(party=true){ const L=[...SECRET].filter(id=>!isOpen(id)); SAVE.own.push(...L); SAVE.fresh.push(...L); storeSave(); freshDot(); if(party) cheer();
